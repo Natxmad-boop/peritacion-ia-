@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Peritación Guiada Estable - Luz Verde</title>
+  <title>Peritación Guiada - Luz Verde</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      min-height: 100%;
       overscroll-behavior: none;
       background: #090d16;
       color: #f8fafc;
@@ -35,15 +35,15 @@
   <video id="video" autoplay playsinline muted></video>
   <canvas id="procCanvas" class="hidden"></canvas>
 
-  <!-- PANTALLA 1: CÁMARA GUIADA ESTABLE -->
+  <!-- PANTALLA 1: CÁMARA GUIADA -->
   <div id="cameraScreen" class="relative z-10 min-h-screen w-full flex flex-col justify-between">
 
     <!-- CABECERA -->
-    <div class="bg-gradient-to-b from-black/90 via-black/65 to-transparent pt-3 pb-4 px-3">
+    <div class="bg-gradient-to-b from-black/90 via-black/65 to-transparent pt-2.5 pb-3 px-3">
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full">
           <div id="ledLight" class="w-3.5 h-3.5 rounded-full bg-amber-400 led-amber"></div>
-          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-amber-300">Estabilizando...</span>
+          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-amber-300">Comprobando...</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -66,9 +66,9 @@
       </div>
     </div>
 
-    <!-- MARCO CENTRAL -->
-    <div class="flex-1 flex flex-col items-center justify-center px-4 py-2 pointer-events-none">
-      <div id="guideFrame" class="w-full max-w-md aspect-[4/3] max-h-[46vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15">
+    <!-- MARCO CENTRAL ADAPTABLE A VERTICAL Y HORIZONTAL -->
+    <div class="flex-1 flex flex-col items-center justify-center px-4 py-1 pointer-events-none">
+      <div id="guideFrame" class="w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15">
         <div class="flex justify-between items-start gap-2">
           <span id="stepBadge" class="bg-black/80 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
             VISTA 1/4: FRONTAL
@@ -78,8 +78,8 @@
           </span>
         </div>
 
-        <div id="localSignalBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg text-center">
-          Mantén el encuadre unos instantes...
+        <div id="localSignalBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1 rounded-xl text-xs font-semibold shadow-lg text-center">
+          Encuadra y mantén un momento...
         </div>
 
         <div id="guideHint" class="self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
@@ -88,13 +88,13 @@
       </div>
 
       <!-- SELECTOR DE PIEZA Y DEFECTO EN PASO 5 -->
-      <div id="partSelectorBar" class="hidden pointer-events-auto mt-3 w-full max-w-md bg-slate-900/95 border border-slate-700 rounded-xl p-2.5">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
+      <div id="partSelectorBar" class="hidden pointer-events-auto mt-2 w-full max-w-lg bg-slate-900/95 border border-slate-700 rounded-xl p-2">
+        <div class="flex items-center justify-between gap-2 mb-1">
           <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza y tipo de fallo:</span>
           <span id="surfaceSignalText" class="text-[11px] text-emerald-400 font-bold">Detalle local</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
-          <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
+          <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-600">
             <option value="Paragolpes delantero">Paragolpes delantero</option>
             <option value="Capó">Capó</option>
             <option value="Aleta delantera derecha">Aleta delantera der.</option>
@@ -112,7 +112,7 @@
             <option value="Retrovisor">Retrovisor</option>
             <option value="Llanta / Neumático">Llanta / Neumático</option>
           </select>
-          <select id="damageSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
+          <select id="damageSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-600">
             <option value="Abolladura">Abolladura</option>
             <option value="Arañazo / Roce">Arañazo / Roce</option>
             <option value="Deformación">Deformación</option>
@@ -124,14 +124,14 @@
     </div>
 
     <!-- CONTROLES INFERIORES -->
-    <div class="bg-gradient-to-t from-black via-black/90 to-transparent pt-3 pb-5 px-4 flex items-center justify-between">
+    <div class="bg-gradient-to-t from-black via-black/90 to-transparent pt-2.5 pb-4 px-4 flex items-center justify-between">
       <button onclick="openSummary()" class="flex flex-col items-center justify-center w-20 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs">
         <span id="photoCount" class="text-base font-bold text-white">0</span>
         <span class="text-[10px] text-slate-400">Fotos</span>
       </button>
 
-      <button id="shutterBtn" onclick="capturePhoto()" class="w-20 h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95">
-        <div id="shutterInner" class="w-14 h-14 rounded-full bg-amber-400"></div>
+      <button id="shutterBtn" onclick="capturePhoto()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95">
+        <div id="shutterInner" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400"></div>
       </button>
 
       <button id="finishBtn" onclick="openSummary()" class="w-20 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center shadow-lg">
@@ -200,7 +200,7 @@
 
     let currentStep = 0;
     let captures = [];
-    let currentStableState = 'amber'; // 'green' | 'amber' | 'red'
+    let currentStableState = 'amber';
     let candidateState = 'amber';
     let candidateStreak = 0;
     let greenHoldFrames = 0;
@@ -213,16 +213,17 @@
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
 
-    // Al girar el móvil/tablet, pausamos 600ms la evaluación para no cambiar de color por el giro
-    window.addEventListener('orientationchange', () => {
-      rotationPauseUntil = performance.now() + 650;
+    function handleViewportChange() {
+      rotationPauseUntil = performance.now() + 500;
       prevFrameGray = null;
       candidateStreak = 0;
-    });
-    window.addEventListener('resize', () => {
-      rotationPauseUntil = performance.now() + 350;
-      prevFrameGray = null;
-    });
+      if (video && video.srcObject && video.paused) {
+        video.play().catch(() => {});
+      }
+    }
+
+    window.addEventListener('orientationchange', handleViewportChange);
+    window.addEventListener('resize', handleViewportChange);
 
     async function startCamera() {
       document.getElementById('cameraErrorBox').classList.add('hidden');
@@ -231,12 +232,12 @@
           video.srcObject.getTracks().forEach(t => t.stop());
         }
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: 'environment' } },
           audio: false
         });
         video.srcObject = stream;
         video.onloadedmetadata = () => {
-          video.play();
+          video.play().catch(() => {});
           requestAnimationFrame(stableAnalysisLoop);
         };
       } catch (err) {
@@ -267,12 +268,11 @@
       document.getElementById('partSelectorBar').classList.toggle('hidden', currentStep !== 4);
     }
 
-    // Evaluamos cada ~180ms con histéresis para evitar parpadeos
     function stableAnalysisLoop(now) {
-      if (video.readyState === video.HAVE_ENOUGH_DATA && !document.getElementById('cameraScreen').classList.contains('hidden')) {
+      if (video.readyState >= 2 && !document.getElementById('cameraScreen').classList.contains('hidden')) {
         if (now < rotationPauseUntil) {
-          setVisualState('amber', 'Girando cámara...', 'Mantén el encuadre tras girar');
-        } else if (now - lastEvalTime >= 180) {
+          renderStableIndicator('amber', 'GIRANDO...', 'Mantén el encuadre tras girar');
+        } else if (now - lastEvalTime >= 160) {
           lastEvalTime = now;
 
           const w = 160, h = 120;
@@ -300,9 +300,9 @@
               lapSqSum += lap * lap;
               count++;
 
-              if (x > w * 0.25 && x < w * 0.75 && y > h * 0.25 && y < h * 0.75) {
+              if (x > w * 0.2 && x < w * 0.8 && y > h * 0.2 && y < h * 0.8) {
                 centerTotal++;
-                if (lap > 34) centerEdges++;
+                if (lap > 24) centerEdges++;
               }
             }
           }
@@ -318,50 +318,49 @@
           }
           prevFrameGray = gray;
 
-          // Umbrales con margen para no bailar ante temblor leve
-          const isLit = brightness > 38 && brightness < 242;
-          const isSharp = sharpness > 85;
-          const isSteady = motion < 16;
-          const hasDetail = currentStep < 4 ? edgeRatio > 0.03 : (edgeRatio > 0.065 && sharpness > 125);
+          // Criterios ajustados para uso real en taller/calle sin bloquear fotos válidas
+          const isLit = brightness > 28 && brightness < 248;
+          const isSharp = sharpness > 52;
+          const isSteady = motion < 24;
+          const hasDetail = currentStep < 4 ? edgeRatio > 0.015 : (edgeRatio > 0.035 && sharpness > 75);
 
-          const sharpnessPct = Math.min(100, Math.round(sharpness / 3));
+          const sharpnessPct = Math.min(100, Math.round(sharpness / 2.2));
           document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${sharpnessPct}%`;
 
           if (currentStep === 4) {
             document.getElementById('surfaceSignalText').textContent = hasDetail
-              ? `Zona marcada (${Math.round(edgeRatio * 100)}%)`
-              : 'Acércate al fallo';
+              ? `Detalle visible (${Math.round(edgeRatio * 100)}%)`
+              : 'Acércate un poco más';
           }
 
           let rawTarget = 'amber';
-          let statusLabel = 'AJUSTANDO ENCUADRE';
-          let hintText = currentStep === 4 ? 'Acércate más a la zona dañada' : 'Encuadra el vehículo dentro del marco';
-          let bannerText = 'Analizando encuadre y enfoque...';
+          let statusLabel = 'AJUSTANDO...';
+          let hintText = currentStep === 4 ? 'Acércate un poco a la pieza dañada' : 'Encuadra el vehículo dentro del marco';
+          let bannerText = 'Revisando encuadre y nitidez...';
 
           if (!isLit) {
             rawTarget = 'red';
-            statusLabel = 'POCA LUZ / REFLEJO';
-            hintText = 'Mejora la iluminación o evita reflejos directos';
-            bannerText = 'Luz insuficiente o reflejo fuerte';
+            statusLabel = 'POCA LUZ / DESLUMBRAMIENTO';
+            hintText = 'Busca más luz o evita el sol directo/reflejo';
+            bannerText = 'Iluminación extrema en cámara';
           } else if (isSharp && isSteady && hasDetail) {
             rawTarget = 'green';
             statusLabel = 'FOTO VÁLIDA - LUZ VERDE';
-            hintText = '¡Listo! Encuadre estable y nítido';
+            hintText = '¡Listo! Puedes disparar';
             bannerText = currentStep < 4
               ? `${STEPS[currentStep].name} lista para capturar`
-              : 'Detalle nítido y estable · Confirma pieza y fallo';
+              : 'Encuadre válido · Selecciona pieza y fallo';
           } else if (!isSteady) {
-            statusLabel = 'MANTÉN EL PULSO';
-            hintText = 'Sujeta el móvil con firmeza un momento';
-            bannerText = 'Movimiento detectado en cámara';
+            statusLabel = 'MOVIMIENTO';
+            hintText = 'Sujeta el dispositivo un instante';
+            bannerText = 'Cámara en movimiento';
           } else if (!isSharp) {
             statusLabel = 'ENFOCANDO...';
-            hintText = 'Ajusta la distancia para ganar nitidez';
-            bannerText = 'Imagen aún algo desenfocada';
+            hintText = 'Espera a que enfoque o ajusta distancia';
+            bannerText = 'Enfocando superficie...';
           }
 
-          // Exigimos 5 lecturas seguidas (~0,9s) para cambiar de estado sin parpadeos
-          const requiredStreak = rawTarget === 'green' ? 5 : 4;
+          const requiredStreak = rawTarget === 'green' ? 3 : 3;
           if (rawTarget === candidateState) {
             candidateStreak++;
           } else {
@@ -378,7 +377,7 @@
 
           if (currentStableState === 'green') {
             greenHoldFrames++;
-            if (autoShoot && greenHoldFrames >= 8) {
+            if (autoShoot && greenHoldFrames >= 6) {
               capturePhoto();
             }
           } else {
@@ -402,22 +401,22 @@
         led.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 led-green';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
-        frame.className = 'w-full max-w-md aspect-[4/3] max-h-[46vh] border-4 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10';
-        shutterInner.className = 'w-14 h-14 rounded-full bg-emerald-400';
+        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-400';
         guideHint.className = 'self-center bg-emerald-900/95 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
       } else if (state === 'red') {
         led.className = 'w-3.5 h-3.5 rounded-full bg-red-500 led-red';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-red-400';
-        frame.className = 'w-full max-w-md aspect-[4/3] max-h-[46vh] border-4 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5';
-        shutterInner.className = 'w-14 h-14 rounded-full bg-red-500';
+        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500';
         guideHint.className = 'self-center bg-black/85 text-red-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       } else {
         led.className = 'w-3.5 h-3.5 rounded-full bg-amber-400 led-amber';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
-        frame.className = 'w-full max-w-md aspect-[4/3] max-h-[46vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15';
-        shutterInner.className = 'w-14 h-14 rounded-full bg-amber-400';
+        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400';
         guideHint.className = 'self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       }
     }
