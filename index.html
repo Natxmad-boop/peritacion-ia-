@@ -1,204 +1,602 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Asistente de Encuadre IA</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Peritación Guiada - Luz Verde</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html, body { height: 100%; margin: 0; padding: 0; background-color: #020617; overscroll-behavior: none; }
-    #cameraFeed { width: 100%; height: 100%; object-fit: cover; }
-    #overlayCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-    @keyframes pulse-green {
-      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
-      70% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-    }
-    .focused { animation: pulse-green 1.5s infinite; }
+    body { overscroll-behavior: none; background: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .led-glow-green { box-shadow: 0 0 22px #22c55e, inset 0 0 8px #bbf7d0; }
+    .led-glow-amber { box-shadow: 0 0 16px #f59e0b; }
+    .led-glow-red { box-shadow: 0 0 16px #ef4444; }
+    video { object-fit: cover; }
   </style>
 </head>
-<body class="text-white flex flex-col h-[100dvh] w-screen overflow-hidden select-none font-sans">
+<body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-  <header class="p-4 bg-slate-900/95 border-b border-slate-800 flex justify-between items-center z-20 w-full shrink-0">
-    <div>
-      <span class="text-[10px] font-bold text-blue-400 tracking-wider uppercase">Asistente de Encuadre</span>
-      <h1 class="text-xs font-bold text-slate-100 flex items-center gap-1.5 mt-1">
-        <span id="statusIndicator" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-        <span id="statusText">Buscando enfoque...</span>
-      </h1>
-    </div>
-  </header>
+  <!-- PANTALLA 1: CÁMARA GUIADA -->
+  <div id="cameraScreen" class="relative flex-1 flex flex-col w-full h-full">
+    
+    <!-- Vídeo en directo + Canvas de cajas de detección -->
+    <video id="video" autoplay playsinline muted class="absolute inset-0 w-full h-full bg-black"></video>
+    <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+    <canvas id="procCanvas" class="hidden"></canvas>
 
-  <main class="relative flex-1 bg-black flex items-center justify-center overflow-hidden w-full">
-    <video id="cameraFeed" autoplay playsinline muted></video>
-    <div id="flashEffect" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+    <!-- CABECERA: Pasos + Semáforo LED + Ajustes -->
+    <div class="relative z-10 bg-gradient-to-b from-black/90 via-black/65 to-transparent pt-3 pb-4 px-3">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <!-- Indicador LED Verde / Ámbar / Rojo -->
+        <div class="flex items-center gap-2.5 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full">
+          <div id="ledLight" class="w-4 h-4 rounded-full bg-red-500 led-glow-red transition-all duration-200"></div>
+          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-slate-200">Buscando encuadre...</span>
+        </div>
 
-    <div id="frameHud" class="absolute inset-8 border-4 border-red-500/70 rounded-2xl pointer-events-none flex flex-col justify-between p-4 z-10 transition-colors duration-300">
-      <span id="hudText" class="text-[12px] font-mono text-red-400 bg-slate-950/80 px-3 py-1.5 rounded-lg w-fit font-bold shadow-lg border border-red-500/30">
-        Ajusta el encuadre
-      </span>
-      
-      <div id="resultBox" class="hidden self-center bg-slate-900/95 border-2 border-emerald-500 rounded-xl p-4 text-xs text-center backdrop-blur shadow-2xl transition-all duration-300" style="transform: scale(0);">
-        <p id="damageTitle" class="font-bold text-emerald-400 text-sm">✓ Análisis completado</p>
-        <p id="damageDetails" class="text-[11px] text-slate-300 mt-1">...</p>
+        <div class="flex items-center gap-2">
+          <!-- Botón Autodisparo -->
+          <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium">
+            Auto: OFF
+          </button>
+          <!-- Botón Ajustes IA -->
+          <button onclick="openSettings()" class="p-2 rounded-full bg-slate-900/90 border border-slate-700 text-slate-200" title="Configurar IA">
+            ⚙️
+          </button>
+        </div>
       </div>
-      
-      <span class="text-[10px] font-mono text-slate-400 self-center mb-2 bg-slate-950/50 px-2 py-1 rounded">Mantén el móvil a 1.5 - 2.0 m</span>
-    </div>
-  </main>
 
-  <footer class="p-5 pb-8 bg-slate-900 border-t border-slate-800 flex flex-col items-center justify-center gap-3 z-20 w-full shrink-0">
-    <button id="captureBtn" class="w-20 h-20 rounded-full border-4 border-slate-600 bg-slate-500 active:scale-95 transition-all text-slate-950 font-bold text-3xl flex items-center justify-center shadow-lg shadow-slate-500/30">
-      📸
-    </button>
-    <!-- Cambiamos el texto del botón para que sea más claro -->
-    <button id="downloadBtn" class="hidden mt-2 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-white text-sm font-bold py-3 px-6 rounded-full transition-all shadow-lg">
-      📲 Guardar en Galería
-    </button>
-    <span class="text-[11px] text-slate-400 font-mono uppercase tracking-widest mt-1">Capturar Imagen</span>
-  </footer>
+      <!-- Barra de progreso de las 4 vistas + Piezas -->
+      <div class="grid grid-cols-5 gap-1.5 text-center text-[11px] font-semibold">
+        <div id="pill-0" class="py-1 rounded bg-blue-600 text-white truncate px-1">1. Frontal</div>
+        <div id="pill-1" class="py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1">2. Lat. Der</div>
+        <div id="pill-2" class="py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1">3. Trasera</div>
+        <div id="pill-3" class="py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1">4. Lat. Izq</div>
+        <div id="pill-4" class="py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1">5. Piezas</div>
+      </div>
+    </div>
+
+    <!-- MARCO CENTRAL DE VALIDACIÓN (Se pone verde cuando la foto vale) -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pointer-events-none">
+      <div id="guideFrame" class="w-full max-w-md aspect-[4/3] border-4 border-red-500/80 rounded-2xl transition-all duration-200 flex flex-col justify-between p-3 bg-black/10">
+        <div class="flex justify-between items-start">
+          <span id="stepBadge" class="bg-black/75 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+            VISTA 1/4: FRONTAL COMPLETO
+          </span>
+          <span id="qualityScoreBadge" class="bg-black/75 text-slate-300 text-xs font-mono px-2 py-1 rounded-lg">
+            Nitidez: --
+          </span>
+        </div>
+
+        <!-- Etiqueta de pieza y daño detectado en tiempo real -->
+        <div id="detectionBanner" class="hidden self-center bg-emerald-600/95 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg text-center">
+          Pieza detectada
+        </div>
+
+        <div id="guideHint" class="self-center bg-black/80 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
+          Encuadra el frontal del vehículo
+        </div>
+      </div>
+
+      <!-- Selector rápido de pieza cuando estamos en el paso 5 (Piezas) -->
+      <div id="partSelectorBar" class="hidden pointer-events-auto mt-3 w-full max-w-md bg-slate-900/95 border border-slate-700 rounded-xl p-2">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza a fotografiar:</span>
+          <span id="aiPartSource" class="text-[10px] text-emerald-400 font-medium">IA / Manual</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
+            <option value="Paragolpes delantero">Paragolpes delantero</option>
+            <option value="Capó">Capó</option>
+            <option value="Aleta delantera derecha">Aleta delantera der.</option>
+            <option value="Aleta delantera izquierda">Aleta delantera izq.</option>
+            <option value="Puerta delantera derecha">Puerta delantera der.</option>
+            <option value="Puerta delantera izquierda">Puerta delantera izq.</option>
+            <option value="Puerta trasera derecha">Puerta trasera der.</option>
+            <option value="Puerta trasera izquierda">Puerta trasera izq.</option>
+            <option value="Estribo / Talonera">Estribo / Talonera</option>
+            <option value="Aleta trasera derecha">Aleta trasera der.</option>
+            <option value="Aleta trasera izquierda">Aleta trasera izq.</option>
+            <option value="Portón / Tapa maletero">Portón / Maletero</option>
+            <option value="Paragolpes trasero">Paragolpes trasero</option>
+            <option value="Faro / Piloto">Faro / Piloto</option>
+            <option value="Retrovisor">Retrovisor</option>
+            <option value="Llanta / Neumático">Llanta / Neumático</option>
+          </select>
+          <select id="damageSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
+            <option value="Abolladura">Abolladura</option>
+            <option value="Arañazo / Roce">Arañazo / Roce</option>
+            <option value="Deformación">Deformación</option>
+            <option value="Rotura / Grieta">Rotura / Grieta</option>
+            <option value="Descuadre">Descuadre</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLES INFERIORES -->
+    <div class="relative z-10 bg-gradient-to-t from-black via-black/90 to-transparent pt-3 pb-6 px-4 flex items-center justify-between">
+      <!-- Contador de fotos tomadas -->
+      <button onclick="openSummary()" class="flex flex-col items-center justify-center w-20 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs">
+        <span id="photoCount" class="text-base font-bold text-white">0</span>
+        <span class="text-[10px] text-slate-400">Fotos</span>
+      </button>
+
+      <!-- BOTÓN DISPARO (Se ilumina en verde cuando la foto es válida) -->
+      <button id="shutterBtn" onclick="capturePhoto(false)" class="w-20 h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95 transition-all duration-200">
+        <div id="shutterInner" class="w-14 h-14 rounded-full bg-red-500 transition-colors duration-200"></div>
+      </button>
+
+      <!-- Botón Finalizar / Resumen -->
+      <button id="finishBtn" onclick="openSummary()" class="w-20 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center shadow-lg">
+        Finalizar
+      </button>
+    </div>
+
+    <!-- Banner si falla la cámara (ej. navegador embebido) -->
+    <div id="cameraErrorBox" class="hidden absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
+      <div class="text-4xl mb-3">📷</div>
+      <h2 class="text-lg font-bold text-white mb-2">No se pudo abrir la cámara</h2>
+      <p id="cameraErrorMsg" class="text-sm text-slate-300 mb-5">Asegúrate de abrir esta página en Safari o Google Chrome (no dentro de otra app) y aceptar el permiso de cámara.</p>
+      <button onclick="startCamera()" class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Reintentar cámara</button>
+    </div>
+  </div>
+
+  <!-- PANTALLA 2: RESUMEN DE FOTOS VALIDADAS + VALORACIÓN SECUNDARIA -->
+  <div id="summaryScreen" class="hidden flex-1 flex flex-col h-[100dvh] bg-slate-950 overflow-y-auto">
+    <div class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-base font-bold text-white">Inspección Completada</h1>
+        <p id="summarySubtitle" class="text-xs text-slate-400">0 fotos verificadas</p>
+      </div>
+      <button onclick="backToCamera()" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
+        + Añadir foto
+      </button>
+    </div>
+
+    <div class="p-4 space-y-5 flex-1">
+      <!-- Galería de Vistas Generales -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Vistas Generales del Vehículo</h2>
+        <div id="generalGallery" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- Galería de Piezas Dañadas -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Piezas con Daños Identificados</h2>
+        <div id="partsGallery" class="space-y-3"></div>
+      </div>
+
+      <!-- FUNCIÓN SECUNDARIA: VALORACIÓN ECONÓMICA (Oculta hasta pulsar) -->
+      <div class="pt-4 border-t border-slate-800">
+        <button id="toggleValuationBtn" onclick="toggleValuation()" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center justify-between">
+          <span>📄 Función secundaria: Generar valoración y tiempos</span>
+          <span id="valArrow">▼</span>
+        </button>
+
+        <div id="valuationPanel" class="hidden mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+            <span class="text-xs font-bold text-white">Estimación Orientativa de Reparación</span>
+            <span class="text-[11px] text-slate-400">Baremo estándar</span>
+          </div>
+          <div id="valuationRows" class="space-y-2 text-xs"></div>
+          <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-sm font-bold text-emerald-400">
+            <span>Total Estimado (sin IVA)</span>
+            <span id="valuationTotal">0,00 €</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AJUSTES IA (ROBOFLOW) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 w-full max-w-sm space-y-4">
+      <h3 class="text-base font-bold text-white">Detector de Daños (IA)</h3>
+      <p class="text-xs text-slate-400">Conecta tu API Key de Roboflow para detectar daños automáticamente en vivo, o déjalo vacío para usar el analizador óptico local de nitidez y contraste.</p>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Roboflow API Key</label>
+        <input id="rfApiKey" type="password" placeholder="rf_xxxxxxxxxxxx" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Modelo / Versión</label>
+        <input id="rfModel" type="text" value="car-damage-detection-5/1" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettings()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancelar</button>
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-lg bg-emerald-600 text-xs font-bold text-white">Guardar</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const video = document.getElementById('cameraFeed');
-    const captureBtn = document.getElementById('captureBtn');
-    const statusText = document.getElementById('statusText');
-    const statusIndicator = document.getElementById('statusIndicator');
-    const frameHud = document.getElementById('frameHud');
-    const hudText = document.getElementById('hudText');
-    const flashEffect = document.getElementById('flashEffect');
-    const resultBox = document.getElementById('resultBox');
-    const downloadBtn = document.getElementById('downloadBtn');
+    const STEPS = [
+      { id: 0, name: '1. Frontal', badge: 'VISTA 1/4: FRONTAL COMPLETO', hint: 'Encuadra todo el frontal con luz uniforme', type: 'general' },
+      { id: 1, name: '2. Lateral Derecho', badge: 'VISTA 2/4: LATERAL DERECHO', hint: 'Encuadra el costado derecho completo', type: 'general' },
+      { id: 2, name: '3. Trasera', badge: 'VISTA 3/4: TRASERA COMPLETA', hint: 'Encuadra toda la parte trasera', type: 'general' },
+      { id: 3, name: '4. Lateral Izquierdo', badge: 'VISTA 4/4: LATERAL IZQUIERDO', hint: 'Encuadra el costado izquierdo completo', type: 'general' },
+      { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate al daño hasta que el marco se ponga verde', type: 'part' }
+    ];
 
-    let isFocused = false;
-    let lastPhotoDataUrl = null;
+    let currentStep = 0;
+    let captures = [];
+    let isGreenValid = false;
+    let greenStreakFrames = 0;
+    let autoShoot = false;
+    let prevFrameGray = null;
+    let lastAiCheck = 0;
+    let detectedAiDamage = null;
 
-    async function initCamera() {
+    const video = document.getElementById('video');
+    const procCanvas = document.getElementById('procCanvas');
+    const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    const overlayCtx = overlayCanvas.getContext('2d');
+
+    // Cargar configuración guardada
+    document.getElementById('rfApiKey').value = localStorage.getItem('rf_api_key') || '';
+    document.getElementById('rfModel').value = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
+
+    async function startCamera() {
+      document.getElementById('cameraErrorBox').classList.add('hidden');
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
         });
         video.srcObject = stream;
         video.onloadedmetadata = () => {
-          setInterval(analizarEncuadre, 500); 
+          video.play();
+          requestAnimationFrame(analyzeLoop);
         };
       } catch (err) {
-        alert("Permite el acceso a la cámara.");
+        document.getElementById('cameraErrorBox').classList.remove('hidden');
+        document.getElementById('cameraErrorMsg').textContent = 'Error de cámara: ' + err.message + '. Ábrelo en Safari o Chrome.';
       }
     }
 
-    function analizarEncuadre() {
-      if (!video.videoWidth) return;
+    function updateStepUI() {
+      const step = STEPS[currentStep];
+      document.getElementById('stepBadge').textContent = step.badge;
+      document.getElementById('guideHint').textContent = step.hint;
 
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = 160;
-      tempCanvas.height = 160;
-      const tempCtx = tempCanvas.getContext('2d');
-      tempCtx.drawImage(video, 0, 0, 160, 160);
-      
-      const imgData = tempCtx.getImageData(0, 0, 160, 160).data;
-      let minLum = 255, maxLum = 0, sum = 0, sumSq = 0;
-      
-      for (let i = 0; i < imgData.length; i += 4) {
-        const r = imgData[i], g = imgData[i+1], b = imgData[i+2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        sum += lum; sumSq += lum * lum;
-        if (lum < minLum) minLum = lum;
-        if (lum > maxLum) maxLum = lum;
+      for (let i = 0; i < 5; i++) {
+        const pill = document.getElementById('pill-' + i);
+        const done = captures.some(c => c.stepId === i);
+        if (i === currentStep) {
+          pill.className = 'py-1 rounded bg-blue-600 text-white truncate px-1 ring-2 ring-white';
+        } else if (done) {
+          pill.className = 'py-1 rounded bg-emerald-700 text-white truncate px-1';
+        } else {
+          pill.className = 'py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1';
+        }
       }
-      
-      const mean = sum / (160 * 160);
-      const variance = (sumSq / (160 * 160)) - (mean * mean);
-      const stdDev = Math.sqrt(variance);
-      const range = maxLum - minLum;
 
-      const isWellLit = mean > 40 && mean < 220;
-      const hasContrast = range > 60 && stdDev > 25;
+      const partBar = document.getElementById('partSelectorBar');
+      if (currentStep === 4) {
+        partBar.classList.remove('hidden');
+      } else {
+        partBar.classList.add('hidden');
+      }
+    }
 
-      if (isWellLit && hasContrast) {
-        if (!isFocused) {
-          isFocused = true;
-          frameHud.classList.remove('border-red-500/70');
-          frameHud.classList.add('border-emerald-500', 'focused');
-          hudText.innerText = "¡Perfecto! Dispara ahora";
-          hudText.className = "text-[12px] font-mono text-emerald-400 bg-slate-950/80 px-3 py-1.5 rounded-lg w-fit font-bold shadow-lg border border-emerald-500/30";
-          statusText.innerText = "Enfoque óptimo detectado";
-          statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
-          captureBtn.className = "w-20 h-20 rounded-full border-4 border-emerald-400 bg-emerald-500 active:scale-95 transition-all text-slate-950 font-bold text-3xl flex items-center justify-center shadow-lg shadow-emerald-500/50";
+    // Bucle de análisis óptico en tiempo real (Nitidez + Luz + Estabilidad + IA)
+    function analyzeLoop(timestamp) {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && !document.getElementById('cameraScreen').classList.contains('hidden')) {
+        const w = 160, h = 120;
+        procCanvas.width = w;
+        procCanvas.height = h;
+        procCtx.drawImage(video, 0, 0, w, h);
+        const imgData = procCtx.getImageData(0, 0, w, h).data;
+
+        // 1. Brillo medio y Nitidez (Laplaciano simplificado)
+        const gray = new Float32Array(w * h);
+        let sumBright = 0;
+        for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+          const g = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+          gray[p] = g;
+          sumBright += g;
+        }
+        const brightness = sumBright / (w * h);
+
+        let lapSum = 0, lapSqSum = 0, count = 0;
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const idx = y * w + x;
+            const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - w] - gray[idx + w];
+            lapSum += lap;
+            lapSqSum += lap * lap;
+            count++;
+          }
+        }
+        const mean = lapSum / count;
+        const sharpness = (lapSqSum / count) - (mean * mean);
+
+        // 2. Estabilidad (diferencia con el frame anterior)
+        let motion = 0;
+        if (prevFrameGray) {
+          let diffSum = 0;
+          for (let i = 0; i < gray.length; i += 4) {
+            diffSum += Math.abs(gray[i] - prevFrameGray[i]);
+          }
+          motion = diffSum / (gray.length / 4);
+        }
+        prevFrameGray = gray;
+
+        // 3. Llamada periódica a IA Roboflow si está configurada y estamos en modo piezas
+        const rfKey = localStorage.getItem('rf_api_key');
+        if (currentStep === 4 && rfKey && timestamp - lastAiCheck > 1400) {
+          lastAiCheck = timestamp;
+          runRoboflowDetection(rfKey);
+        }
+
+        // Evaluación de validez para luz verde
+        const isLit = brightness > 45 && brightness < 235;
+        const isSharp = sharpness > 110;
+        const isSteady = motion < 9;
+        const hasDamageCondition = currentStep < 4 ? true : (rfKey ? !!detectedAiDamage : sharpness > 150);
+
+        document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${Math.min(100, Math.round(sharpness / 3))}%`;
+
+        const validNow = isLit && isSharp && isSteady && hasDamageCondition;
+        setGreenState(validNow, { isLit, isSharp, isSteady, hasDamageCondition });
+      }
+      requestAnimationFrame(analyzeLoop);
+    }
+
+    function setGreenState(valid, checks) {
+      isGreenValid = valid;
+      const led = document.getElementById('ledLight');
+      const ledText = document.getElementById('ledStatusText');
+      const frame = document.getElementById('guideFrame');
+      const shutterInner = document.getElementById('shutterInner');
+      const hint = document.getElementById('guideHint');
+
+      if (valid) {
+        greenStreakFrames++;
+        led.className = 'w-4 h-4 rounded-full bg-emerald-400 led-glow-green transition-all duration-150';
+        ledText.textContent = 'FOTO VÁLIDA - LISTO';
+        ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
+        frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-emerald-400 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-emerald-500/10';
+        shutterInner.className = 'w-14 h-14 rounded-full bg-emerald-400 transition-colors duration-150';
+        hint.textContent = '¡Perfecto! Se aprecia bien, dispara ahora';
+        hint.className = 'self-center bg-emerald-900/90 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
+
+        if (autoShoot && greenStreakFrames === 28) {
+          capturePhoto(true);
         }
       } else {
-        if (isFocused || isFocused === false) {
-          isFocused = false;
-          frameHud.classList.remove('border-emerald-500', 'focused');
-          frameHud.classList.add('border-red-500/70');
-          hudText.innerText = isWellLit ? "Acércate o enfoca mejor" : "Busca más luz";
-          hudText.className = "text-[12px] font-mono text-red-400 bg-slate-950/80 px-3 py-1.5 rounded-lg w-fit font-bold shadow-lg border border-red-500/30";
-          statusText.innerText = "Ajustando encuadre...";
-          statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
-          captureBtn.className = "w-20 h-20 rounded-full border-4 border-slate-600 bg-slate-500 active:scale-95 transition-all text-slate-950 font-bold text-3xl flex items-center justify-center shadow-lg shadow-slate-500/30";
+        greenStreakFrames = 0;
+        shutterInner.className = 'w-14 h-14 rounded-full bg-red-500 transition-colors duration-150';
+        if (!checks.isLit) {
+          led.className = 'w-4 h-4 rounded-full bg-red-500 led-glow-red';
+          ledText.textContent = 'POCA LUZ / REFLEJO';
+          hint.textContent = 'Busca mejor iluminación o evita reflejos directos';
+        } else if (!checks.isSteady) {
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
+          ledText.textContent = 'MANTÉN EL PULSO';
+          hint.textContent = 'No muevas el dispositivo para enfocar bien';
+        } else if (!checks.isSharp) {
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
+          ledText.textContent = 'ENFOCANDO...';
+          hint.textContent = 'Ajusta la distancia hasta que se vea nítido';
+        } else {
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
+          ledText.textContent = 'BUSCANDO DAÑO';
+          hint.textContent = 'Acércate más a la pieza afectada para ver el defecto';
         }
+        ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
+        frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-amber-400/80 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-black/10';
+        hint.className = 'self-center bg-black/80 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       }
     }
 
-    captureBtn.addEventListener('click', () => {
-      flashEffect.style.opacity = '1';
-      setTimeout(() => flashEffect.style.opacity = '0', 150);
-      
-      const snapCanvas = document.createElement('canvas');
-      snapCanvas.width = video.videoWidth;
-      snapCanvas.height = video.videoHeight;
-      const snapCtx = snapCanvas.getContext('2d');
-      snapCtx.drawImage(video, 0, 0);
-      
-      // Generamos la imagen final
-      lastPhotoDataUrl = snapCanvas.toDataURL('image/jpeg', 0.9);
-      
-      resultBox.classList.remove('hidden');
-      setTimeout(() => resultBox.style.transform = 'scale(1)', 10);
-      document.getElementById('damageDetails').innerText = isFocused ? "Encuadre validado correctamente." : "Foto capturada.";
-      
-      downloadBtn.classList.remove('hidden');
-    });
+    async function runRoboflowDetection(apiKey) {
+      try {
+        const model = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = 640;
+        tempCanvas.height = 480;
+        tempCanvas.getContext('2d').drawImage(video, 0, 0, 640, 480);
+        const base64 = tempCanvas.toDataURL('image/jpeg', 0.7).split(',')[1];
 
-    // NUEVO SISTEMA PARA GUARDAR EN GALERÍA
-    downloadBtn.addEventListener('click', async () => {
-      if (!lastPhotoDataUrl) return;
+        const res = await fetch(`https://detect.roboflow.com/${model}?api_key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: base64
+        });
+        const data = await res.json();
+        overlayCanvas.width = overlayCanvas.clientWidth;
+        overlayCanvas.height = overlayCanvas.clientHeight;
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-      // Convertir DataURL a archivo para compartir
-      const res = await fetch(lastPhotoDataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], 'peritacion.jpg', { type: 'image/jpeg' });
+        if (data.predictions && data.predictions.length > 0) {
+          const top = data.predictions[0];
+          detectedAiDamage = top;
+          const banner = document.getElementById('detectionBanner');
+          banner.classList.remove('hidden');
+          banner.textContent = `Detectado: ${top.class} (${Math.round(top.confidence * 100)}%)`;
 
-      // Usar la API de compartir nativa (en iOS abre el menú con "Guardar Imagen")
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'Foto de Peritación',
-            text: 'Imagen capturada con la app.'
-          });
-          
-          // Si comparte con éxito, reseteamos la pantalla
-          setTimeout(resetUI, 500);
-        } catch (error) {
-          console.log('Error al compartir:', error);
+          // Dibujar recuadro sobre el daño
+          const scaleX = overlayCanvas.width / 640;
+          const scaleY = overlayCanvas.height / 480;
+          const bx = (top.x - top.width / 2) * scaleX;
+          const by = (top.y - top.height / 2) * scaleY;
+          overlayCtx.strokeStyle = '#22c55e';
+          overlayCtx.lineWidth = 3;
+          overlayCtx.strokeRect(bx, by, top.width * scaleX, top.height * scaleY);
+        } else {
+          detectedAiDamage = null;
+          document.getElementById('detectionBanner').classList.add('hidden');
         }
+      } catch (e) {
+        console.warn('IA error:', e);
+      }
+    }
+
+    function capturePhoto(isAuto) {
+      // Capturar imagen a alta resolución desde el vídeo
+      const capCanvas = document.createElement('canvas');
+      capCanvas.width = video.videoWidth || 1280;
+      capCanvas.height = video.videoHeight || 720;
+      capCanvas.getContext('2d').drawImage(video, 0, 0, capCanvas.width, capCanvas.height);
+      const dataUrl = capCanvas.toDataURL('image/jpeg', 0.88);
+
+      if (navigator.vibrate) navigator.vibrate(60);
+
+      const step = STEPS[currentStep];
+      const partName = currentStep === 4 ? document.getElementById('partSelect').value : step.name;
+      const damageType = currentStep === 4
+        ? (detectedAiDamage ? `${detectedAiDamage.class} (${document.getElementById('damageSelect').value})` : document.getElementById('damageSelect').value)
+        : 'Vista general';
+
+      captures.push({
+        id: Date.now(),
+        stepId: currentStep,
+        type: step.type,
+        title: partName,
+        damage: damageType,
+        validated: isGreenValid,
+        img: dataUrl
+      });
+
+      document.getElementById('photoCount').textContent = captures.length;
+      greenStreakFrames = 0;
+
+      // Avance automático fluido en las 4 vistas generales
+      if (currentStep < 4) {
+        currentStep++;
+      }
+      updateStepUI();
+    }
+
+    function toggleAutoShoot() {
+      autoShoot = !autoShoot;
+      const btn = document.getElementById('autoShootBtn');
+      btn.textContent = autoShoot ? 'Auto: ON' : 'Auto: OFF';
+      btn.className = autoShoot
+        ? 'text-xs px-2.5 py-1.5 rounded-full bg-emerald-600 border border-emerald-400 text-white font-bold'
+        : 'text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium';
+    }
+
+    function openSummary() {
+      document.getElementById('cameraScreen').classList.add('hidden');
+      document.getElementById('summaryScreen').classList.remove('hidden');
+      renderSummary();
+    }
+
+    function backToCamera() {
+      document.getElementById('summaryScreen').classList.add('hidden');
+      document.getElementById('cameraScreen').classList.remove('hidden');
+      updateStepUI();
+    }
+
+    function renderSummary() {
+      document.getElementById('summarySubtitle').textContent = `${captures.length} fotos registradas`;
+      const genDiv = document.getElementById('generalGallery');
+      const partsDiv = document.getElementById('partsGallery');
+      genDiv.innerHTML = '';
+      partsDiv.innerHTML = '';
+
+      const generals = captures.filter(c => c.type === 'general');
+      const parts = captures.filter(c => c.type === 'part');
+
+      if (generals.length === 0) {
+        genDiv.innerHTML = '<p class="col-span-2 text-xs text-slate-500">Sin vistas generales aún.</p>';
       } else {
-        // Fallback para navegadores que no soportan compartir archivos (se descarga)
-        const link = document.createElement('a');
-        link.download = 'peritacion.jpg';
-        link.href = lastPhotoDataUrl;
-        link.click();
-        setTimeout(resetUI, 500);
+        generals.forEach(item => {
+          genDiv.innerHTML += `
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+              <img src="${item.img}" class="w-full h-28 object-cover" />
+              <div class="p-2 flex items-center justify-between">
+                <span class="text-xs font-bold text-white">${item.title}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
+                  ${item.validated ? '✓ Válida' : 'Manual'}
+                </span>
+              </div>
+            </div>`;
+        });
       }
-    });
 
-    function resetUI() {
-      resultBox.style.transform = 'scale(0)';
-      setTimeout(() => resultBox.classList.add('hidden'), 300);
-      downloadBtn.classList.add('hidden');
+      if (parts.length === 0) {
+        partsDiv.innerHTML = '<p class="text-xs text-slate-500">No se han registrado piezas dañadas todavía.</p>';
+      } else {
+        parts.forEach(item => {
+          partsDiv.innerHTML += `
+            <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex">
+              <img src="${item.img}" class="w-28 h-24 object-cover shrink-0" />
+              <div class="p-3 flex flex-col justify-between flex-1">
+                <div>
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-bold text-white">${item.title}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
+                      ${item.validated ? '✓ Luz Verde' : 'Manual'}
+                    </span>
+                  </div>
+                  <p class="text-xs text-amber-400 font-semibold mt-1">${item.damage}</p>
+                </div>
+                <button onclick="deleteCapture(${item.id})" class="self-end text-[11px] text-red-400">Eliminar</button>
+              </div>
+            </div>`;
+        });
+      }
+
+      renderSecondaryValuation(parts);
     }
 
-    window.addEventListener('load', initCamera);
+    function renderSecondaryValuation(parts) {
+      const rowsDiv = document.getElementById('valuationRows');
+      rowsDiv.innerHTML = '';
+      let total = 0;
+
+      if (parts.length === 0) {
+        rowsDiv.innerHTML = '<p class="text-slate-500">Añade fotos de piezas dañadas para calcular tiempos y costes.</p>';
+        document.getElementById('valuationTotal').textContent = '0,00 €';
+        return;
+      }
+
+      parts.forEach(p => {
+        const isReplace = p.damage.toLowerCase().includes('rotura');
+        const hours = isReplace ? 2.5 : 3.2;
+        const paint = 145;
+        const labor = Math.round(hours * 48);
+        const subtotal = labor + paint + (isReplace ? 210 : 0);
+        total += subtotal;
+
+        rowsDiv.innerHTML += `
+          <div class="flex justify-between items-start py-1.5 border-b border-slate-800/70">
+            <div>
+              <div class="font-semibold text-slate-200">${p.title}</div>
+              <div class="text-[11px] text-slate-400">${isReplace ? 'Sustitución + Pintura' : 'Reparación chapa (' + hours + 'h) + Pintura'}</div>
+            </div>
+            <span class="font-mono font-bold text-slate-200">${subtotal.toFixed(2)} €</span>
+          </div>`;
+      });
+
+      document.getElementById('valuationTotal').textContent = total.toFixed(2) + ' €';
+    }
+
+    function deleteCapture(id) {
+      captures = captures.filter(c => c.id !== id);
+      document.getElementById('photoCount').textContent = captures.length;
+      renderSummary();
+    }
+
+    function toggleValuation() {
+      const panel = document.getElementById('valuationPanel');
+      const arrow = document.getElementById('valArrow');
+      panel.classList.toggle('hidden');
+      arrow.textContent = panel.classList.contains('hidden') ? '▼' : '▲';
+    }
+
+    function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); }
+    function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+    function saveSettings() {
+      localStorage.setItem('rf_api_key', document.getElementById('rfApiKey').value.trim());
+      localStorage.setItem('rf_model', document.getElementById('rfModel').value.trim());
+      closeSettings();
+    }
+
+    updateStepUI();
+    startCamera();
   </script>
 </body>
 </html>
