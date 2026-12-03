@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Peritación Guiada IA - Luz Verde</title>
+  <title>Peritación Guiada Local - Luz Verde</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { overscroll-behavior: none; background: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
@@ -15,10 +15,9 @@
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-  <!-- PANTALLA 1: CÁMARA GUIADA POR IA -->
+  <!-- PANTALLA 1: CÁMARA CON ANÁLISIS LOCAL -->
   <div id="cameraScreen" class="relative flex-1 flex flex-col w-full h-full">
     <video id="video" autoplay playsinline muted class="absolute inset-0 w-full h-full bg-black"></video>
-    <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
     <canvas id="procCanvas" class="hidden"></canvas>
 
     <!-- CABECERA -->
@@ -26,18 +25,15 @@
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="flex items-center gap-2.5 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full">
           <div id="ledLight" class="w-4 h-4 rounded-full bg-red-500 led-red transition-all duration-150"></div>
-          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-slate-200">IA analizando...</span>
+          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-slate-200">Analizando...</span>
         </div>
 
         <div class="flex items-center gap-2">
-          <span id="aiModeBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold">
-            IA Local
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold">
+            En dispositivo
           </span>
           <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium">
             Auto: OFF
-          </button>
-          <button onclick="openSettings()" class="p-2 rounded-full bg-slate-900/90 border border-slate-700 text-slate-200" title="Conectar Roboflow">
-            ⚙️
           </button>
         </div>
       </div>
@@ -64,20 +60,20 @@
           </span>
         </div>
 
-        <div id="aiDecisionBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg text-center">
-          La IA está evaluando el encuadre...
+        <div id="localSignalBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg text-center">
+          Comprobando luz, enfoque y pulso...
         </div>
 
         <div id="guideHint" class="self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
-          Encuadra el frontal completo
+          Encuadra todo el frontal del vehículo
         </div>
       </div>
 
-      <!-- Pieza y daño detectados / editables en paso 5 -->
+      <!-- SELECTOR DE PIEZA Y DEFECTO EN PASO 5 -->
       <div id="partSelectorBar" class="hidden pointer-events-auto mt-3 w-full max-w-md bg-slate-900/95 border border-slate-700 rounded-xl p-2.5">
         <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza y defecto detectado:</span>
-          <span id="aiConfidenceText" class="text-[11px] text-emerald-400 font-bold">Esperando detección</span>
+          <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza y tipo de fallo:</span>
+          <span id="surfaceSignalText" class="text-[11px] text-emerald-400 font-bold">Detalle local</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
@@ -125,6 +121,7 @@
       </button>
     </div>
 
+    <!-- AVISO SI SE BLOQUEA LA CÁMARA -->
     <div id="cameraErrorBox" class="hidden absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
       <div class="text-4xl mb-3">📷</div>
       <h2 class="text-lg font-bold text-white mb-2">No se pudo abrir la cámara</h2>
@@ -152,7 +149,7 @@
       </div>
 
       <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Piezas con Daños Identificados</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Piezas con Daños Registrados</h2>
         <div id="partsGallery" class="space-y-3"></div>
       </div>
 
@@ -174,33 +171,13 @@
     </div>
   </div>
 
-  <!-- MODAL CONEXIÓN IA ROBOFLOW -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 w-full max-w-sm space-y-4">
-      <h3 class="text-base font-bold text-white">Conexión IA de Daños</h3>
-      <p class="text-xs text-slate-400">Introduce tu API Key de Roboflow para que el modelo <span class="text-slate-200 font-mono">car-damage-detection-5</span> detecte daños automáticamente en directo.</p>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">Roboflow API Key</label>
-        <input id="rfApiKey" type="password" placeholder="rf_xxxxxxxxxxxx" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white" />
-      </div>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">Modelo / Versión</label>
-        <input id="rfModel" type="text" value="car-damage-detection-5/1" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white" />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeSettings()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancelar</button>
-        <button onclick="saveSettings()" class="px-4 py-2 rounded-lg bg-emerald-600 text-xs font-bold text-white">Guardar y Conectar</button>
-      </div>
-    </div>
-  </div>
-
   <script>
     const STEPS = [
       { id: 0, name: '1. Frontal', badge: 'VISTA 1/4: FRONTAL', hint: 'Encuadra todo el frontal del vehículo', type: 'general' },
       { id: 1, name: '2. Lateral Derecho', badge: 'VISTA 2/4: LATERAL DERECHO', hint: 'Encuadra el costado derecho completo', type: 'general' },
       { id: 2, name: '3. Trasera', badge: 'VISTA 3/4: TRASERA', hint: 'Encuadra toda la parte trasera', type: 'general' },
       { id: 3, name: '4. Lateral Izquierdo', badge: 'VISTA 4/4: LATERAL IZQUIERDO', hint: 'Encuadra el costado izquierdo completo', type: 'general' },
-      { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate al daño hasta que la IA valide la foto en verde', type: 'part' }
+      { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate y enfoca la zona afectada hasta luz verde', type: 'part' }
     ];
 
     let currentStep = 0;
@@ -209,30 +186,10 @@
     let greenStreakFrames = 0;
     let autoShoot = false;
     let prevFrameGray = null;
-    let lastAiCall = 0;
-    let aiPrediction = null;
 
     const video = document.getElementById('video');
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
-    const overlayCanvas = document.getElementById('overlayCanvas');
-    const overlayCtx = overlayCanvas.getContext('2d');
-
-    document.getElementById('rfApiKey').value = localStorage.getItem('rf_api_key') || '';
-    document.getElementById('rfModel').value = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
-    refreshAiBadge();
-
-    function refreshAiBadge() {
-      const hasKey = !!localStorage.getItem('rf_api_key');
-      const badge = document.getElementById('aiModeBadge');
-      if (hasKey) {
-        badge.textContent = 'Roboflow IA';
-        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold';
-      } else {
-        badge.textContent = 'IA Local';
-        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold';
-      }
-    }
 
     async function startCamera() {
       document.getElementById('cameraErrorBox').classList.add('hidden');
@@ -244,7 +201,7 @@
         video.srcObject = stream;
         video.onloadedmetadata = () => {
           video.play();
-          requestAnimationFrame(aiWorkflowLoop);
+          requestAnimationFrame(localAnalysisLoop);
         };
       } catch (err) {
         document.getElementById('cameraErrorBox').classList.remove('hidden');
@@ -256,8 +213,6 @@
       const step = STEPS[currentStep];
       document.getElementById('stepBadge').textContent = step.badge;
       document.getElementById('guideHint').textContent = step.hint;
-      aiPrediction = null;
-      overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
       for (let i = 0; i < 5; i++) {
         const pill = document.getElementById('pill-' + i);
@@ -274,8 +229,8 @@
       document.getElementById('partSelectorBar').classList.toggle('hidden', currentStep !== 4);
     }
 
-    // Cerebro de flujo: evalúa imagen, llama a la IA y decide cuándo encender la luz verde
-    function aiWorkflowLoop(timestamp) {
+    // Análisis local en el dispositivo: brillo, nitidez, estabilidad y densidad de detalle central
+    function localAnalysisLoop() {
       if (video.readyState === video.HAVE_ENOUGH_DATA && !document.getElementById('cameraScreen').classList.contains('hidden')) {
         const w = 160, h = 120;
         procCanvas.width = w;
@@ -292,9 +247,8 @@
         }
         const brightness = sumBright / (w * h);
 
-        // Nitidez (varianza Laplaciana) + densidad de bordes/irregularidades en el centro
         let lapSum = 0, lapSqSum = 0, count = 0;
-        let centerHighEdges = 0, centerTotal = 0;
+        let centerEdges = 0, centerTotal = 0;
         for (let y = 1; y < h - 1; y++) {
           for (let x = 1; x < w - 1; x++) {
             const idx = y * w + x;
@@ -305,13 +259,13 @@
 
             if (x > w * 0.25 && x < w * 0.75 && y > h * 0.25 && y < h * 0.75) {
               centerTotal++;
-              if (lap > 38) centerHighEdges++;
+              if (lap > 36) centerEdges++;
             }
           }
         }
         const mean = lapSum / count;
         const sharpness = (lapSqSum / count) - (mean * mean);
-        const edgeRatio = centerHighEdges / Math.max(1, centerTotal);
+        const edgeRatio = centerEdges / Math.max(1, centerTotal);
 
         let motion = 0;
         if (prevFrameGray) {
@@ -321,86 +275,30 @@
         }
         prevFrameGray = gray;
 
-        const rfKey = localStorage.getItem('rf_api_key');
-        if (rfKey && timestamp - lastAiCall > 1300) {
-          lastAiCall = timestamp;
-          queryRoboflowIA(rfKey);
-        }
-
         const isLit = brightness > 45 && brightness < 235;
         const isSharp = sharpness > 110;
         const isSteady = motion < 9;
+        const hasDetail = currentStep < 4 ? edgeRatio > 0.04 : (edgeRatio > 0.08 && sharpness > 155);
 
-        // Qué exige la IA según el paso actual
-        let iaOk = false;
-        let iaInstruction = '';
+        const validNow = isLit && isSharp && isSteady && hasDetail;
+        const sharpnessPct = Math.min(100, Math.round(sharpness / 3));
+        document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${sharpnessPct}%`;
 
-        if (currentStep < 4) {
-          // Vistas generales: exige buena luz, nitidez, pulso estable y estructura visible del vehículo
-          iaOk = isLit && isSharp && isSteady && edgeRatio > 0.04;
-          iaInstruction = iaOk
-            ? `IA: ${STEPS[currentStep].name} encuadrada y nítida`
-            : 'IA: Ajusta encuadre, distancia o luz de la vista general';
-        } else {
-          // Piezas dañadas: exige daño detectado por Roboflow o firma visual clara de defecto/borde en zona central
-          const hasDefectSignal = rfKey ? !!aiPrediction : (edgeRatio > 0.08 && sharpness > 160);
-          iaOk = isLit && isSharp && isSteady && hasDefectSignal;
-          if (aiPrediction) {
-            iaInstruction = `IA detectó: ${aiPrediction.class} (${Math.round(aiPrediction.confidence * 100)}%)`;
-          } else {
-            iaInstruction = hasDefectSignal
-              ? 'IA: Defecto localizado con buena nitidez'
-              : 'IA: Acércate y centra el daño para identificarlo';
-          }
+        if (currentStep === 4) {
+          document.getElementById('surfaceSignalText').textContent = hasDetail
+            ? `Detalle marcado (${Math.round(edgeRatio * 100)}%)`
+            : 'Acércate más al fallo';
         }
 
-        document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${Math.min(100, Math.round(sharpness / 3))}%`;
-        document.getElementById('aiDecisionBanner').textContent = iaInstruction;
+        document.getElementById('localSignalBanner').textContent = validNow
+          ? (currentStep < 4
+              ? `${STEPS[currentStep].name} nítida y bien encuadrada`
+              : `Detalle nítido en encuadre · Confirma pieza y fallo`)
+          : 'Evaluación local: ajusta luz, enfoque, pulso o distancia';
 
-        applyGreenLightDecision(iaOk, { isLit, isSharp, isSteady, currentStep });
+        applyGreenLightDecision(validNow, { isLit, isSharp, isSteady, currentStep });
       }
-      requestAnimationFrame(aiWorkflowLoop);
-    }
-
-    async function queryRoboflowIA(apiKey) {
-      try {
-        const model = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = 640;
-        tempCanvas.height = 480;
-        tempCanvas.getContext('2d').drawImage(video, 0, 0, 640, 480);
-        const base64 = tempCanvas.toDataURL('image/jpeg', 0.72).split(',')[1];
-
-        const res = await fetch(`https://detect.roboflow.com/${model}?api_key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: base64
-        });
-        const data = await res.json();
-
-        overlayCanvas.width = overlayCanvas.clientWidth;
-        overlayCanvas.height = overlayCanvas.clientHeight;
-        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-        if (data.predictions && data.predictions.length > 0) {
-          const top = data.predictions[0];
-          aiPrediction = top;
-          document.getElementById('aiConfidenceText').textContent = `${top.class} (${Math.round(top.confidence * 100)}%)`;
-
-          const scaleX = overlayCanvas.width / 640;
-          const scaleY = overlayCanvas.height / 480;
-          const bx = (top.x - top.width / 2) * scaleX;
-          const by = (top.y - top.height / 2) * scaleY;
-          overlayCtx.strokeStyle = '#22c55e';
-          overlayCtx.lineWidth = 3;
-          overlayCtx.strokeRect(bx, by, top.width * scaleX, top.height * scaleY);
-        } else {
-          aiPrediction = null;
-          document.getElementById('aiConfidenceText').textContent = 'Buscando daño...';
-        }
-      } catch (e) {
-        console.warn('Error consultando Roboflow:', e);
-      }
+      requestAnimationFrame(localAnalysisLoop);
     }
 
     function applyGreenLightDecision(valid, info) {
@@ -418,7 +316,7 @@
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
         frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-emerald-400 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-emerald-500/10';
         shutterInner.className = 'w-14 h-14 rounded-full bg-emerald-400 transition-colors duration-150';
-        hint.textContent = '¡Ya vale la foto! Se aprecia con claridad';
+        hint.textContent = '¡Listo! La foto cumple nitidez y luz';
         hint.className = 'self-center bg-emerald-900/95 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
 
         if (autoShoot && greenStreakFrames === 25) {
@@ -430,19 +328,19 @@
         if (!info.isLit) {
           led.className = 'w-4 h-4 rounded-full bg-red-500 led-red';
           ledText.textContent = 'CORREGIR ILUMINACIÓN';
-          hint.textContent = 'Mejora la luz o evita reflejos en la chapa';
+          hint.textContent = 'Busca mejor luz o evita reflejos directos';
         } else if (!info.isSteady) {
           led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
           ledText.textContent = 'ESTABILIZA EL PULSO';
           hint.textContent = 'Mantén firme el móvil o tablet';
         } else if (!info.isSharp) {
           led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
-          ledText.textContent = 'ENFOCANDO DAÑO...';
-          hint.textContent = 'Ajusta la distancia para ganar nitidez';
+          ledText.textContent = 'ENFOCANDO...';
+          hint.textContent = 'Ajusta la distancia hasta ver con nitidez';
         } else {
           led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
-          ledText.textContent = info.currentStep === 4 ? 'ACÉRCATE AL DAÑO' : 'AJUSTA EL ENCUADRE';
-          hint.textContent = info.currentStep === 4 ? 'Centra la pieza dañada para que la IA la reconozca' : 'Alinea el vehículo dentro del marco';
+          ledText.textContent = info.currentStep === 4 ? 'ACÉRCATE AL FALLO' : 'AJUSTA EL ENCUADRE';
+          hint.textContent = info.currentStep === 4 ? 'Acércate más a la zona dañada' : 'Encuadra el vehículo completo dentro del marco';
         }
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
         frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-amber-400/80 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-black/10';
@@ -450,7 +348,7 @@
       }
     }
 
-    function capturePhoto(isAuto) {
+    function capturePhoto() {
       const capCanvas = document.createElement('canvas');
       capCanvas.width = video.videoWidth || 1280;
       capCanvas.height = video.videoHeight || 720;
@@ -461,9 +359,7 @@
 
       const step = STEPS[currentStep];
       const partName = currentStep === 4 ? document.getElementById('partSelect').value : step.name;
-      const damageLabel = currentStep === 4
-        ? (aiPrediction ? `${aiPrediction.class} · ${document.getElementById('damageSelect').value}` : document.getElementById('damageSelect').value)
-        : 'Vista general';
+      const damageLabel = currentStep === 4 ? document.getElementById('damageSelect').value : 'Vista general';
 
       captures.push({
         id: Date.now(),
@@ -601,15 +497,6 @@
       const arrow = document.getElementById('valArrow');
       panel.classList.toggle('hidden');
       arrow.textContent = panel.classList.contains('hidden') ? '▼' : '▲';
-    }
-
-    function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); }
-    function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
-    function saveSettings() {
-      localStorage.setItem('rf_api_key', document.getElementById('rfApiKey').value.trim());
-      localStorage.setItem('rf_model', document.getElementById('rfModel').value.trim());
-      refreshAiBadge();
-      closeSettings();
     }
 
     updateStepUI();
