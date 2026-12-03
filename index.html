@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Peritación Guiada - Luz Verde</title>
+  <title>Peritación Guiada Local - Luz Verde</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <style>
     html, body {
       margin: 0;
@@ -47,7 +48,7 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold">
+          <span id="modelStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold">
             En dispositivo
           </span>
           <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium">
@@ -68,7 +69,7 @@
 
     <!-- MARCO CENTRAL ADAPTABLE A VERTICAL Y HORIZONTAL -->
     <div class="flex-1 flex flex-col items-center justify-center px-4 py-1 pointer-events-none">
-      <div id="guideFrame" class="w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15">
+      <div id="guideFrame" class="w-full max-w-lg h-[42vh] sm:h-[52vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15">
         <div class="flex justify-between items-start gap-2">
           <span id="stepBadge" class="bg-black/80 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
             VISTA 1/4: FRONTAL
@@ -121,6 +122,18 @@
           </select>
         </div>
       </div>
+
+      <!-- CAMPO RÁPIDO DE NOTA / DEFECTO PARA LA PRÓXIMA FOTO -->
+      <div class="pointer-events-auto mt-2 w-full max-w-lg bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+        <span class="text-[11px] text-amber-300 font-semibold shrink-0">Defecto / Nota:</span>
+        <input
+          id="captureNoteInput"
+          type="text"
+          placeholder="Ej. hundimiento leve en nervio, sin rotura..."
+          class="w-full bg-transparent text-white placeholder-slate-400 text-xs focus:outline-none select-text"
+        />
+        <button onclick="clearCaptureNote()" title="Borrar nota" class="text-xs text-slate-400 hover:text-white px-1">✕</button>
+      </div>
     </div>
 
     <!-- CONTROLES INFERIORES -->
@@ -148,7 +161,7 @@
     </div>
   </div>
 
-  <!-- PANTALLA 2: RESUMEN + GUARDAR EN CARRETE + VALORACIÓN SECUNDARIA -->
+  <!-- PANTALLA 2: RESUMEN + GUARDAR EN CARRETE + NOTAS + VALORACIÓN SECUNDARIA -->
   <div id="summaryScreen" class="hidden relative z-20 min-h-screen w-full flex flex-col bg-slate-950">
     <div class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
       <div>
@@ -172,7 +185,7 @@
           </button>
         </div>
         <button onclick="copyReportText()" id="copyReportBtn" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold text-center">
-          📋 Copiar resumen de vistas y piezas
+          📋 Copiar resumen con defectos y notas
         </button>
       </div>
 
@@ -213,6 +226,15 @@
       { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate y enfoca la zona afectada hasta luz verde', type: 'part' }
     ];
 
+    const DAMAGE_LABELS = ['Abolladura', 'Arañazo / Roce', 'Rotura / Grieta', 'Descuadre'];
+    const MODEL_URL = './modelo-danos/model.json';
+
+    let damageModel = null;
+    let modelLoaded = false;
+    let lastModelPrediction = null;
+    let lastModelEvalTime = 0;
+    let modelBusy = false;
+
     let currentStep = 0;
     let captures = [];
     let selectedIds = new Set();
@@ -228,6 +250,50 @@
     const video = document.getElementById('video');
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+
+    function clearCaptureNote() {
+      document.getElementById('captureNoteInput').value = '';
+    }
+
+    async function loadLocalDamageModel() {
+      const badge = document.getElementById('modelStatusBadge');
+      if (typeof tf === 'undefined') {
+        badge.textContent = 'Óptico local';
+        return;
+      }
+      try {
+        damageModel = await tf.loadLayersModel(MODEL_URL);
+        modelLoaded = true;
+        badge.textContent = 'Modelo local activo';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/50 text-blue-300 font-semibold';
+      } catch (err) {
+        modelLoaded = false;
+        badge.textContent = 'Óptico local';
+      }
+    }
+
+    function predictDamageOnDevice(videoElement) {
+      if (!damageModel || !modelLoaded || videoElement.readyState < 2) return null;
+
+      return tf.tidy(() => {
+        const tensor = tf.browser.fromPixels(videoElement)
+          .resizeBilinear([224, 224])
+          .toFloat()
+          .div(255.0)
+          .expandDims(0);
+
+        const outTensor = damageModel.predict(tensor);
+        const probs = outTensor.dataSync();
+        let bestIdx = 0;
+        for (let i = 1; i < probs.length; i++) {
+          if (probs[i] > probs[bestIdx]) bestIdx = i;
+        }
+        return {
+          label: DAMAGE_LABELS[bestIdx] || 'Abolladura',
+          confidence: Number(probs[bestIdx] || 0)
+        };
+      });
+    }
 
     function handleViewportChange() {
       rotationPauseUntil = performance.now() + 500;
@@ -266,6 +332,7 @@
       const step = STEPS[currentStep];
       document.getElementById('stepBadge').textContent = step.badge;
       document.getElementById('guideHint').textContent = step.hint;
+      lastModelPrediction = null;
       candidateStreak = 0;
       greenHoldFrames = 0;
 
@@ -334,18 +401,44 @@
           }
           prevFrameGray = gray;
 
+          if (modelLoaded && currentStep === 4 && !modelBusy && now - lastModelEvalTime >= 450) {
+            lastModelEvalTime = now;
+            modelBusy = true;
+            try {
+              const pred = predictDamageOnDevice(video);
+              lastModelPrediction = pred;
+              if (pred && pred.confidence >= 0.6) {
+                const selectEl = document.getElementById('damageSelect');
+                const match = Array.from(selectEl.options).find(opt => opt.value === pred.label);
+                if (match) selectEl.value = pred.label;
+              }
+            } finally {
+              modelBusy = false;
+            }
+          }
+
           const isLit = brightness > 28 && brightness < 248;
           const isSharp = sharpness > 52;
           const isSteady = motion < 24;
-          const hasDetail = currentStep < 4 ? edgeRatio > 0.015 : (edgeRatio > 0.035 && sharpness > 75);
+          const opticDetail = currentStep < 4 ? edgeRatio > 0.015 : (edgeRatio > 0.035 && sharpness > 75);
+
+          let hasDetail = opticDetail;
+          if (modelLoaded && currentStep === 4) {
+            hasDetail = Boolean(lastModelPrediction && lastModelPrediction.confidence >= 0.6 && opticDetail);
+          }
 
           const sharpnessPct = Math.min(100, Math.round(sharpness / 2.2));
           document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${sharpnessPct}%`;
 
           if (currentStep === 4) {
-            document.getElementById('surfaceSignalText').textContent = hasDetail
-              ? `Detalle visible (${Math.round(edgeRatio * 100)}%)`
-              : 'Acércate un poco más';
+            if (modelLoaded && lastModelPrediction) {
+              document.getElementById('surfaceSignalText').textContent =
+                `${lastModelPrediction.label} (${Math.round(lastModelPrediction.confidence * 100)}%)`;
+            } else {
+              document.getElementById('surfaceSignalText').textContent = opticDetail
+                ? `Detalle visible (${Math.round(edgeRatio * 100)}%)`
+                : 'Acércate un poco más';
+            }
           }
 
           let rawTarget = 'amber';
@@ -364,7 +457,9 @@
             hintText = '¡Listo! Puedes disparar';
             bannerText = currentStep < 4
               ? `${STEPS[currentStep].name} lista para capturar`
-              : 'Encuadre válido · Selecciona pieza y fallo';
+              : (lastModelPrediction && modelLoaded
+                  ? `IA local: ${lastModelPrediction.label} (${Math.round(lastModelPrediction.confidence * 100)}%)`
+                  : 'Encuadre válido · Selecciona pieza y fallo');
           } else if (!isSteady) {
             statusLabel = 'MOVIMIENTO';
             hintText = 'Sujeta el dispositivo un instante';
@@ -373,6 +468,10 @@
             statusLabel = 'ENFOCANDO...';
             hintText = 'Espera a que enfoque o ajusta distancia';
             bannerText = 'Enfocando superficie...';
+          } else if (currentStep === 4 && modelLoaded && (!lastModelPrediction || lastModelPrediction.confidence < 0.6)) {
+            statusLabel = 'BUSCANDO FALLO...';
+            hintText = 'Centra el golpe, arañazo o rotura en el marco';
+            bannerText = 'Modelo local evaluando daño en superficie...';
           }
 
           const requiredStreak = 3;
@@ -416,21 +515,21 @@
         led.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 led-green';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
-        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10';
+        frame.className = 'w-full max-w-lg h-[42vh] sm:h-[52vh] border-4 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10';
         shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-400';
         guideHint.className = 'self-center bg-emerald-900/95 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
       } else if (state === 'red') {
         led.className = 'w-3.5 h-3.5 rounded-full bg-red-500 led-red';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-red-400';
-        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5';
+        frame.className = 'w-full max-w-lg h-[42vh] sm:h-[52vh] border-4 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5';
         shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500';
         guideHint.className = 'self-center bg-black/85 text-red-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       } else {
         led.className = 'w-3.5 h-3.5 rounded-full bg-amber-400 led-amber';
         ledText.textContent = label;
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
-        frame.className = 'w-full max-w-lg h-[44vh] sm:h-[54vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15';
+        frame.className = 'w-full max-w-lg h-[42vh] sm:h-[52vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15';
         shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400';
         guideHint.className = 'self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       }
@@ -448,6 +547,8 @@
       const step = STEPS[currentStep];
       const partName = currentStep === 4 ? document.getElementById('partSelect').value : step.name;
       const damageLabel = currentStep === 4 ? document.getElementById('damageSelect').value : 'Vista general';
+      const noteInput = document.getElementById('captureNoteInput');
+      const noteText = noteInput.value.trim();
 
       captures.push({
         id: Date.now(),
@@ -455,10 +556,12 @@
         type: step.type,
         title: partName,
         damage: damageLabel,
+        note: noteText,
         validated: currentStableState === 'green',
         img: dataUrl
       });
 
+      noteInput.value = '';
       document.getElementById('photoCount').textContent = captures.length;
       greenHoldFrames = 0;
 
@@ -466,6 +569,13 @@
         currentStep++;
       }
       updateStepUI();
+    }
+
+    function updatePhotoNote(id, value) {
+      const item = captures.find(c => c.id === id);
+      if (item) {
+        item.note = value;
+      }
     }
 
     function toggleAutoShoot() {
@@ -537,7 +647,6 @@
       return new File([u8arr], filename, { type: mime });
     }
 
-    // Guarda en carrete (vía menú nativo de compartir -> Guardar imagen) o descarga el archivo
     async function saveSingleToGallery(id) {
       const idx = captures.findIndex(c => c.id === id);
       if (idx === -1) return;
@@ -584,7 +693,6 @@
         if (e.name === 'AbortError') return;
       }
 
-      // Si el navegador no permite compartir varias a la vez, descarga solo las marcadas
       chosen.forEach(({ item, idx }, i) => {
         setTimeout(() => {
           const link = document.createElement('a');
@@ -595,6 +703,14 @@
       });
     }
 
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     function copyReportText() {
       const lines = ['INSPECCIÓN DE VEHÍCULO', ''];
       const generals = captures.filter(c => c.type === 'general');
@@ -602,17 +718,23 @@
 
       lines.push('Vistas generales:');
       if (generals.length === 0) lines.push('- Ninguna');
-      generals.forEach(g => lines.push(`- ${g.title} (${g.validated ? 'Luz verde' : 'Sin validar'})`));
+      generals.forEach(g => {
+        const notePart = g.note ? ` — Defecto/Nota: ${g.note}` : '';
+        lines.push(`- ${g.title} (${g.validated ? 'Luz verde' : 'Sin validar'})${notePart}`);
+      });
 
       lines.push('', 'Piezas con daños:');
       if (parts.length === 0) lines.push('- Ninguna');
-      parts.forEach(p => lines.push(`- ${p.title}: ${p.damage} (${p.validated ? 'Luz verde' : 'Sin validar'})`));
+      parts.forEach(p => {
+        const notePart = p.note ? ` — Defecto/Nota: ${p.note}` : '';
+        lines.push(`- ${p.title}: ${p.damage} (${p.validated ? 'Luz verde' : 'Sin validar'})${notePart}`);
+      });
 
       const text = lines.join('\n');
       navigator.clipboard?.writeText(text).then(() => {
         const btn = document.getElementById('copyReportBtn');
         btn.textContent = '✓ Resumen copiado';
-        setTimeout(() => { btn.textContent = '📋 Copiar resumen de vistas y piezas'; }, 1600);
+        setTimeout(() => { btn.textContent = '📋 Copiar resumen con defectos y notas'; }, 1600);
       });
     }
 
@@ -639,16 +761,25 @@
                   ${checked ? '✓ Seleccionada' : 'Seleccionar'}
                 </button>
               </div>
-              <div class="p-2.5 flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-xs font-bold text-white">${item.title}</div>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
-                    ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
-                  </span>
+              <div class="p-2.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-bold text-white">${item.title}</div>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
+                      ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
+                    </span>
+                  </div>
+                  <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
+                    Al carrete
+                  </button>
                 </div>
-                <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
-                  Al carrete
-                </button>
+                <input
+                  type="text"
+                  value="${escapeAttr(item.note)}"
+                  oninput="updatePhotoNote(${item.id}, this.value)"
+                  placeholder="Añadir defecto o nota de esta vista..."
+                  class="w-full bg-slate-950/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 select-text"
+                />
               </div>
             </div>`;
         });
@@ -675,8 +806,15 @@
                       ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
                     </span>
                   </div>
-                  <p class="text-xs text-amber-400 font-semibold mt-1">${item.damage}</p>
+                  <p class="text-xs text-amber-400 font-semibold mt-0.5">${item.damage}</p>
                 </div>
+                <input
+                  type="text"
+                  value="${escapeAttr(item.note)}"
+                  oninput="updatePhotoNote(${item.id}, this.value)"
+                  placeholder="Describir defecto exacto que se ve..."
+                  class="w-full bg-slate-950/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 select-text"
+                />
                 <div class="flex items-center justify-between gap-2">
                   <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
                     Al carrete
@@ -738,6 +876,7 @@
     }
 
     updateStepUI();
+    loadLocalDamageModel();
     startCamera();
   </script>
 </body>
