@@ -3,48 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Peritación Guiada - Luz Verde</title>
+  <title>Peritación Guiada IA - Luz Verde</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { overscroll-behavior: none; background: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
-    .led-glow-green { box-shadow: 0 0 22px #22c55e, inset 0 0 8px #bbf7d0; }
-    .led-glow-amber { box-shadow: 0 0 16px #f59e0b; }
-    .led-glow-red { box-shadow: 0 0 16px #ef4444; }
+    .led-green { box-shadow: 0 0 22px #22c55e, inset 0 0 8px #bbf7d0; }
+    .led-amber { box-shadow: 0 0 16px #f59e0b; }
+    .led-red { box-shadow: 0 0 16px #ef4444; }
     video { object-fit: cover; }
   </style>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-  <!-- PANTALLA 1: CÁMARA GUIADA -->
+  <!-- PANTALLA 1: CÁMARA GUIADA POR IA -->
   <div id="cameraScreen" class="relative flex-1 flex flex-col w-full h-full">
-    
-    <!-- Vídeo en directo + Canvas de cajas de detección -->
     <video id="video" autoplay playsinline muted class="absolute inset-0 w-full h-full bg-black"></video>
     <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
     <canvas id="procCanvas" class="hidden"></canvas>
 
-    <!-- CABECERA: Pasos + Semáforo LED + Ajustes -->
+    <!-- CABECERA -->
     <div class="relative z-10 bg-gradient-to-b from-black/90 via-black/65 to-transparent pt-3 pb-4 px-3">
       <div class="flex items-center justify-between gap-2 mb-2">
-        <!-- Indicador LED Verde / Ámbar / Rojo -->
         <div class="flex items-center gap-2.5 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full">
-          <div id="ledLight" class="w-4 h-4 rounded-full bg-red-500 led-glow-red transition-all duration-200"></div>
-          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-slate-200">Buscando encuadre...</span>
+          <div id="ledLight" class="w-4 h-4 rounded-full bg-red-500 led-red transition-all duration-150"></div>
+          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-slate-200">IA analizando...</span>
         </div>
 
         <div class="flex items-center gap-2">
-          <!-- Botón Autodisparo -->
+          <span id="aiModeBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold">
+            IA Local
+          </span>
           <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium">
             Auto: OFF
           </button>
-          <!-- Botón Ajustes IA -->
-          <button onclick="openSettings()" class="p-2 rounded-full bg-slate-900/90 border border-slate-700 text-slate-200" title="Configurar IA">
+          <button onclick="openSettings()" class="p-2 rounded-full bg-slate-900/90 border border-slate-700 text-slate-200" title="Conectar Roboflow">
             ⚙️
           </button>
         </div>
       </div>
 
-      <!-- Barra de progreso de las 4 vistas + Piezas -->
+      <!-- 4 VISTAS + PIEZAS -->
       <div class="grid grid-cols-5 gap-1.5 text-center text-[11px] font-semibold">
         <div id="pill-0" class="py-1 rounded bg-blue-600 text-white truncate px-1">1. Frontal</div>
         <div id="pill-1" class="py-1 rounded bg-slate-800/80 text-slate-400 truncate px-1">2. Lat. Der</div>
@@ -54,33 +52,32 @@
       </div>
     </div>
 
-    <!-- MARCO CENTRAL DE VALIDACIÓN (Se pone verde cuando la foto vale) -->
+    <!-- MARCO CENTRAL -->
     <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pointer-events-none">
-      <div id="guideFrame" class="w-full max-w-md aspect-[4/3] border-4 border-red-500/80 rounded-2xl transition-all duration-200 flex flex-col justify-between p-3 bg-black/10">
-        <div class="flex justify-between items-start">
-          <span id="stepBadge" class="bg-black/75 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
-            VISTA 1/4: FRONTAL COMPLETO
+      <div id="guideFrame" class="w-full max-w-md aspect-[4/3] border-4 border-red-500/80 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-black/10">
+        <div class="flex justify-between items-start gap-2">
+          <span id="stepBadge" class="bg-black/80 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+            VISTA 1/4: FRONTAL
           </span>
-          <span id="qualityScoreBadge" class="bg-black/75 text-slate-300 text-xs font-mono px-2 py-1 rounded-lg">
+          <span id="qualityScoreBadge" class="bg-black/80 text-slate-300 text-xs font-mono px-2 py-1 rounded-lg">
             Nitidez: --
           </span>
         </div>
 
-        <!-- Etiqueta de pieza y daño detectado en tiempo real -->
-        <div id="detectionBanner" class="hidden self-center bg-emerald-600/95 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg text-center">
-          Pieza detectada
+        <div id="aiDecisionBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg text-center">
+          La IA está evaluando el encuadre...
         </div>
 
-        <div id="guideHint" class="self-center bg-black/80 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
-          Encuadra el frontal del vehículo
+        <div id="guideHint" class="self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
+          Encuadra el frontal completo
         </div>
       </div>
 
-      <!-- Selector rápido de pieza cuando estamos en el paso 5 (Piezas) -->
-      <div id="partSelectorBar" class="hidden pointer-events-auto mt-3 w-full max-w-md bg-slate-900/95 border border-slate-700 rounded-xl p-2">
+      <!-- Pieza y daño detectados / editables en paso 5 -->
+      <div id="partSelectorBar" class="hidden pointer-events-auto mt-3 w-full max-w-md bg-slate-900/95 border border-slate-700 rounded-xl p-2.5">
         <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza a fotografiar:</span>
-          <span id="aiPartSource" class="text-[10px] text-emerald-400 font-medium">IA / Manual</span>
+          <span class="text-[11px] text-slate-400 font-semibold uppercase">Pieza y defecto detectado:</span>
+          <span id="aiConfidenceText" class="text-[11px] text-emerald-400 font-bold">Esperando detección</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-2 border border-slate-600">
@@ -95,7 +92,7 @@
             <option value="Estribo / Talonera">Estribo / Talonera</option>
             <option value="Aleta trasera derecha">Aleta trasera der.</option>
             <option value="Aleta trasera izquierda">Aleta trasera izq.</option>
-            <option value="Portón / Tapa maletero">Portón / Maletero</option>
+            <option value="Portón / Maletero">Portón / Maletero</option>
             <option value="Paragolpes trasero">Paragolpes trasero</option>
             <option value="Faro / Piloto">Faro / Piloto</option>
             <option value="Retrovisor">Retrovisor</option>
@@ -114,38 +111,34 @@
 
     <!-- CONTROLES INFERIORES -->
     <div class="relative z-10 bg-gradient-to-t from-black via-black/90 to-transparent pt-3 pb-6 px-4 flex items-center justify-between">
-      <!-- Contador de fotos tomadas -->
       <button onclick="openSummary()" class="flex flex-col items-center justify-center w-20 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs">
         <span id="photoCount" class="text-base font-bold text-white">0</span>
         <span class="text-[10px] text-slate-400">Fotos</span>
       </button>
 
-      <!-- BOTÓN DISPARO (Se ilumina en verde cuando la foto es válida) -->
-      <button id="shutterBtn" onclick="capturePhoto(false)" class="w-20 h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95 transition-all duration-200">
-        <div id="shutterInner" class="w-14 h-14 rounded-full bg-red-500 transition-colors duration-200"></div>
+      <button id="shutterBtn" onclick="capturePhoto(false)" class="w-20 h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95 transition-all duration-150">
+        <div id="shutterInner" class="w-14 h-14 rounded-full bg-red-500 transition-colors duration-150"></div>
       </button>
 
-      <!-- Botón Finalizar / Resumen -->
       <button id="finishBtn" onclick="openSummary()" class="w-20 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center shadow-lg">
         Finalizar
       </button>
     </div>
 
-    <!-- Banner si falla la cámara (ej. navegador embebido) -->
     <div id="cameraErrorBox" class="hidden absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
       <div class="text-4xl mb-3">📷</div>
       <h2 class="text-lg font-bold text-white mb-2">No se pudo abrir la cámara</h2>
-      <p id="cameraErrorMsg" class="text-sm text-slate-300 mb-5">Asegúrate de abrir esta página en Safari o Google Chrome (no dentro de otra app) y aceptar el permiso de cámara.</p>
+      <p id="cameraErrorMsg" class="text-sm text-slate-300 mb-5">Abre esta página en Safari o Chrome y concede permiso de cámara.</p>
       <button onclick="startCamera()" class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Reintentar cámara</button>
     </div>
   </div>
 
-  <!-- PANTALLA 2: RESUMEN DE FOTOS VALIDADAS + VALORACIÓN SECUNDARIA -->
+  <!-- PANTALLA 2: RESUMEN + VALORACIÓN SECUNDARIA -->
   <div id="summaryScreen" class="hidden flex-1 flex flex-col h-[100dvh] bg-slate-950 overflow-y-auto">
     <div class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
       <div>
         <h1 class="text-base font-bold text-white">Inspección Completada</h1>
-        <p id="summarySubtitle" class="text-xs text-slate-400">0 fotos verificadas</p>
+        <p id="summarySubtitle" class="text-xs text-slate-400">0 fotos registradas</p>
       </div>
       <button onclick="backToCamera()" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
         + Añadir foto
@@ -153,30 +146,24 @@
     </div>
 
     <div class="p-4 space-y-5 flex-1">
-      <!-- Galería de Vistas Generales -->
       <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Vistas Generales del Vehículo</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Vistas Generales</h2>
         <div id="generalGallery" class="grid grid-cols-2 gap-2.5"></div>
       </div>
 
-      <!-- Galería de Piezas Dañadas -->
       <div>
         <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Piezas con Daños Identificados</h2>
         <div id="partsGallery" class="space-y-3"></div>
       </div>
 
-      <!-- FUNCIÓN SECUNDARIA: VALORACIÓN ECONÓMICA (Oculta hasta pulsar) -->
+      <!-- FUNCIÓN SECUNDARIA: VALORACIÓN ECONÓMICA -->
       <div class="pt-4 border-t border-slate-800">
-        <button id="toggleValuationBtn" onclick="toggleValuation()" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center justify-between">
-          <span>📄 Función secundaria: Generar valoración y tiempos</span>
+        <button onclick="toggleValuation()" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center justify-between">
+          <span>📄 Función secundaria: Generar valoración y precios</span>
           <span id="valArrow">▼</span>
         </button>
 
         <div id="valuationPanel" class="hidden mt-3 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-            <span class="text-xs font-bold text-white">Estimación Orientativa de Reparación</span>
-            <span class="text-[11px] text-slate-400">Baremo estándar</span>
-          </div>
           <div id="valuationRows" class="space-y-2 text-xs"></div>
           <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-sm font-bold text-emerald-400">
             <span>Total Estimado (sin IVA)</span>
@@ -187,11 +174,11 @@
     </div>
   </div>
 
-  <!-- MODAL AJUSTES IA (ROBOFLOW) -->
+  <!-- MODAL CONEXIÓN IA ROBOFLOW -->
   <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 w-full max-w-sm space-y-4">
-      <h3 class="text-base font-bold text-white">Detector de Daños (IA)</h3>
-      <p class="text-xs text-slate-400">Conecta tu API Key de Roboflow para detectar daños automáticamente en vivo, o déjalo vacío para usar el analizador óptico local de nitidez y contraste.</p>
+      <h3 class="text-base font-bold text-white">Conexión IA de Daños</h3>
+      <p class="text-xs text-slate-400">Introduce tu API Key de Roboflow para que el modelo <span class="text-slate-200 font-mono">car-damage-detection-5</span> detecte daños automáticamente en directo.</p>
       <div>
         <label class="block text-xs text-slate-300 mb-1">Roboflow API Key</label>
         <input id="rfApiKey" type="password" placeholder="rf_xxxxxxxxxxxx" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white" />
@@ -202,18 +189,18 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeSettings()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancelar</button>
-        <button onclick="saveSettings()" class="px-4 py-2 rounded-lg bg-emerald-600 text-xs font-bold text-white">Guardar</button>
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-lg bg-emerald-600 text-xs font-bold text-white">Guardar y Conectar</button>
       </div>
     </div>
   </div>
 
   <script>
     const STEPS = [
-      { id: 0, name: '1. Frontal', badge: 'VISTA 1/4: FRONTAL COMPLETO', hint: 'Encuadra todo el frontal con luz uniforme', type: 'general' },
+      { id: 0, name: '1. Frontal', badge: 'VISTA 1/4: FRONTAL', hint: 'Encuadra todo el frontal del vehículo', type: 'general' },
       { id: 1, name: '2. Lateral Derecho', badge: 'VISTA 2/4: LATERAL DERECHO', hint: 'Encuadra el costado derecho completo', type: 'general' },
-      { id: 2, name: '3. Trasera', badge: 'VISTA 3/4: TRASERA COMPLETA', hint: 'Encuadra toda la parte trasera', type: 'general' },
+      { id: 2, name: '3. Trasera', badge: 'VISTA 3/4: TRASERA', hint: 'Encuadra toda la parte trasera', type: 'general' },
       { id: 3, name: '4. Lateral Izquierdo', badge: 'VISTA 4/4: LATERAL IZQUIERDO', hint: 'Encuadra el costado izquierdo completo', type: 'general' },
-      { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate al daño hasta que el marco se ponga verde', type: 'part' }
+      { id: 4, name: '5. Piezas Dañadas', badge: 'DETALLE DE PIEZA DAÑADA', hint: 'Acércate al daño hasta que la IA valide la foto en verde', type: 'part' }
     ];
 
     let currentStep = 0;
@@ -222,8 +209,8 @@
     let greenStreakFrames = 0;
     let autoShoot = false;
     let prevFrameGray = null;
-    let lastAiCheck = 0;
-    let detectedAiDamage = null;
+    let lastAiCall = 0;
+    let aiPrediction = null;
 
     const video = document.getElementById('video');
     const procCanvas = document.getElementById('procCanvas');
@@ -231,9 +218,21 @@
     const overlayCanvas = document.getElementById('overlayCanvas');
     const overlayCtx = overlayCanvas.getContext('2d');
 
-    // Cargar configuración guardada
     document.getElementById('rfApiKey').value = localStorage.getItem('rf_api_key') || '';
     document.getElementById('rfModel').value = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
+    refreshAiBadge();
+
+    function refreshAiBadge() {
+      const hasKey = !!localStorage.getItem('rf_api_key');
+      const badge = document.getElementById('aiModeBadge');
+      if (hasKey) {
+        badge.textContent = 'Roboflow IA';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold';
+      } else {
+        badge.textContent = 'IA Local';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold';
+      }
+    }
 
     async function startCamera() {
       document.getElementById('cameraErrorBox').classList.add('hidden');
@@ -245,7 +244,7 @@
         video.srcObject = stream;
         video.onloadedmetadata = () => {
           video.play();
-          requestAnimationFrame(analyzeLoop);
+          requestAnimationFrame(aiWorkflowLoop);
         };
       } catch (err) {
         document.getElementById('cameraErrorBox').classList.remove('hidden');
@@ -257,6 +256,8 @@
       const step = STEPS[currentStep];
       document.getElementById('stepBadge').textContent = step.badge;
       document.getElementById('guideHint').textContent = step.hint;
+      aiPrediction = null;
+      overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
       for (let i = 0; i < 5; i++) {
         const pill = document.getElementById('pill-' + i);
@@ -270,16 +271,11 @@
         }
       }
 
-      const partBar = document.getElementById('partSelectorBar');
-      if (currentStep === 4) {
-        partBar.classList.remove('hidden');
-      } else {
-        partBar.classList.add('hidden');
-      }
+      document.getElementById('partSelectorBar').classList.toggle('hidden', currentStep !== 4);
     }
 
-    // Bucle de análisis óptico en tiempo real (Nitidez + Luz + Estabilidad + IA)
-    function analyzeLoop(timestamp) {
+    // Cerebro de flujo: evalúa imagen, llama a la IA y decide cuándo encender la luz verde
+    function aiWorkflowLoop(timestamp) {
       if (video.readyState === video.HAVE_ENOUGH_DATA && !document.getElementById('cameraScreen').classList.contains('hidden')) {
         const w = 160, h = 120;
         procCanvas.width = w;
@@ -287,7 +283,6 @@
         procCtx.drawImage(video, 0, 0, w, h);
         const imgData = procCtx.getImageData(0, 0, w, h).data;
 
-        // 1. Brillo medio y Nitidez (Laplaciano simplificado)
         const gray = new Float32Array(w * h);
         let sumBright = 0;
         for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
@@ -297,52 +292,118 @@
         }
         const brightness = sumBright / (w * h);
 
+        // Nitidez (varianza Laplaciana) + densidad de bordes/irregularidades en el centro
         let lapSum = 0, lapSqSum = 0, count = 0;
+        let centerHighEdges = 0, centerTotal = 0;
         for (let y = 1; y < h - 1; y++) {
           for (let x = 1; x < w - 1; x++) {
             const idx = y * w + x;
-            const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - w] - gray[idx + w];
+            const lap = Math.abs(4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - w] - gray[idx + w]);
             lapSum += lap;
             lapSqSum += lap * lap;
             count++;
+
+            if (x > w * 0.25 && x < w * 0.75 && y > h * 0.25 && y < h * 0.75) {
+              centerTotal++;
+              if (lap > 38) centerHighEdges++;
+            }
           }
         }
         const mean = lapSum / count;
         const sharpness = (lapSqSum / count) - (mean * mean);
+        const edgeRatio = centerHighEdges / Math.max(1, centerTotal);
 
-        // 2. Estabilidad (diferencia con el frame anterior)
         let motion = 0;
         if (prevFrameGray) {
           let diffSum = 0;
-          for (let i = 0; i < gray.length; i += 4) {
-            diffSum += Math.abs(gray[i] - prevFrameGray[i]);
-          }
+          for (let i = 0; i < gray.length; i += 4) diffSum += Math.abs(gray[i] - prevFrameGray[i]);
           motion = diffSum / (gray.length / 4);
         }
         prevFrameGray = gray;
 
-        // 3. Llamada periódica a IA Roboflow si está configurada y estamos en modo piezas
         const rfKey = localStorage.getItem('rf_api_key');
-        if (currentStep === 4 && rfKey && timestamp - lastAiCheck > 1400) {
-          lastAiCheck = timestamp;
-          runRoboflowDetection(rfKey);
+        if (rfKey && timestamp - lastAiCall > 1300) {
+          lastAiCall = timestamp;
+          queryRoboflowIA(rfKey);
         }
 
-        // Evaluación de validez para luz verde
         const isLit = brightness > 45 && brightness < 235;
         const isSharp = sharpness > 110;
         const isSteady = motion < 9;
-        const hasDamageCondition = currentStep < 4 ? true : (rfKey ? !!detectedAiDamage : sharpness > 150);
+
+        // Qué exige la IA según el paso actual
+        let iaOk = false;
+        let iaInstruction = '';
+
+        if (currentStep < 4) {
+          // Vistas generales: exige buena luz, nitidez, pulso estable y estructura visible del vehículo
+          iaOk = isLit && isSharp && isSteady && edgeRatio > 0.04;
+          iaInstruction = iaOk
+            ? `IA: ${STEPS[currentStep].name} encuadrada y nítida`
+            : 'IA: Ajusta encuadre, distancia o luz de la vista general';
+        } else {
+          // Piezas dañadas: exige daño detectado por Roboflow o firma visual clara de defecto/borde en zona central
+          const hasDefectSignal = rfKey ? !!aiPrediction : (edgeRatio > 0.08 && sharpness > 160);
+          iaOk = isLit && isSharp && isSteady && hasDefectSignal;
+          if (aiPrediction) {
+            iaInstruction = `IA detectó: ${aiPrediction.class} (${Math.round(aiPrediction.confidence * 100)}%)`;
+          } else {
+            iaInstruction = hasDefectSignal
+              ? 'IA: Defecto localizado con buena nitidez'
+              : 'IA: Acércate y centra el daño para identificarlo';
+          }
+        }
 
         document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${Math.min(100, Math.round(sharpness / 3))}%`;
+        document.getElementById('aiDecisionBanner').textContent = iaInstruction;
 
-        const validNow = isLit && isSharp && isSteady && hasDamageCondition;
-        setGreenState(validNow, { isLit, isSharp, isSteady, hasDamageCondition });
+        applyGreenLightDecision(iaOk, { isLit, isSharp, isSteady, currentStep });
       }
-      requestAnimationFrame(analyzeLoop);
+      requestAnimationFrame(aiWorkflowLoop);
     }
 
-    function setGreenState(valid, checks) {
+    async function queryRoboflowIA(apiKey) {
+      try {
+        const model = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = 640;
+        tempCanvas.height = 480;
+        tempCanvas.getContext('2d').drawImage(video, 0, 0, 640, 480);
+        const base64 = tempCanvas.toDataURL('image/jpeg', 0.72).split(',')[1];
+
+        const res = await fetch(`https://detect.roboflow.com/${model}?api_key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: base64
+        });
+        const data = await res.json();
+
+        overlayCanvas.width = overlayCanvas.clientWidth;
+        overlayCanvas.height = overlayCanvas.clientHeight;
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+        if (data.predictions && data.predictions.length > 0) {
+          const top = data.predictions[0];
+          aiPrediction = top;
+          document.getElementById('aiConfidenceText').textContent = `${top.class} (${Math.round(top.confidence * 100)}%)`;
+
+          const scaleX = overlayCanvas.width / 640;
+          const scaleY = overlayCanvas.height / 480;
+          const bx = (top.x - top.width / 2) * scaleX;
+          const by = (top.y - top.height / 2) * scaleY;
+          overlayCtx.strokeStyle = '#22c55e';
+          overlayCtx.lineWidth = 3;
+          overlayCtx.strokeRect(bx, by, top.width * scaleX, top.height * scaleY);
+        } else {
+          aiPrediction = null;
+          document.getElementById('aiConfidenceText').textContent = 'Buscando daño...';
+        }
+      } catch (e) {
+        console.warn('Error consultando Roboflow:', e);
+      }
+    }
+
+    function applyGreenLightDecision(valid, info) {
       isGreenValid = valid;
       const led = document.getElementById('ledLight');
       const ledText = document.getElementById('ledStatusText');
@@ -352,88 +413,44 @@
 
       if (valid) {
         greenStreakFrames++;
-        led.className = 'w-4 h-4 rounded-full bg-emerald-400 led-glow-green transition-all duration-150';
-        ledText.textContent = 'FOTO VÁLIDA - LISTO';
+        led.className = 'w-4 h-4 rounded-full bg-emerald-400 led-green transition-all duration-150';
+        ledText.textContent = 'FOTO VÁLIDA - LUZ VERDE';
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
         frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-emerald-400 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-emerald-500/10';
         shutterInner.className = 'w-14 h-14 rounded-full bg-emerald-400 transition-colors duration-150';
-        hint.textContent = '¡Perfecto! Se aprecia bien, dispara ahora';
-        hint.className = 'self-center bg-emerald-900/90 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
+        hint.textContent = '¡Ya vale la foto! Se aprecia con claridad';
+        hint.className = 'self-center bg-emerald-900/95 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
 
-        if (autoShoot && greenStreakFrames === 28) {
+        if (autoShoot && greenStreakFrames === 25) {
           capturePhoto(true);
         }
       } else {
         greenStreakFrames = 0;
         shutterInner.className = 'w-14 h-14 rounded-full bg-red-500 transition-colors duration-150';
-        if (!checks.isLit) {
-          led.className = 'w-4 h-4 rounded-full bg-red-500 led-glow-red';
-          ledText.textContent = 'POCA LUZ / REFLEJO';
-          hint.textContent = 'Busca mejor iluminación o evita reflejos directos';
-        } else if (!checks.isSteady) {
-          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
-          ledText.textContent = 'MANTÉN EL PULSO';
-          hint.textContent = 'No muevas el dispositivo para enfocar bien';
-        } else if (!checks.isSharp) {
-          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
-          ledText.textContent = 'ENFOCANDO...';
-          hint.textContent = 'Ajusta la distancia hasta que se vea nítido';
+        if (!info.isLit) {
+          led.className = 'w-4 h-4 rounded-full bg-red-500 led-red';
+          ledText.textContent = 'CORREGIR ILUMINACIÓN';
+          hint.textContent = 'Mejora la luz o evita reflejos en la chapa';
+        } else if (!info.isSteady) {
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
+          ledText.textContent = 'ESTABILIZA EL PULSO';
+          hint.textContent = 'Mantén firme el móvil o tablet';
+        } else if (!info.isSharp) {
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
+          ledText.textContent = 'ENFOCANDO DAÑO...';
+          hint.textContent = 'Ajusta la distancia para ganar nitidez';
         } else {
-          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-glow-amber';
-          ledText.textContent = 'BUSCANDO DAÑO';
-          hint.textContent = 'Acércate más a la pieza afectada para ver el defecto';
+          led.className = 'w-4 h-4 rounded-full bg-amber-400 led-amber';
+          ledText.textContent = info.currentStep === 4 ? 'ACÉRCATE AL DAÑO' : 'AJUSTA EL ENCUADRE';
+          hint.textContent = info.currentStep === 4 ? 'Centra la pieza dañada para que la IA la reconozca' : 'Alinea el vehículo dentro del marco';
         }
         ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
         frame.className = 'w-full max-w-md aspect-[4/3] border-4 border-amber-400/80 rounded-2xl transition-all duration-150 flex flex-col justify-between p-3 bg-black/10';
-        hint.className = 'self-center bg-black/80 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
-      }
-    }
-
-    async function runRoboflowDetection(apiKey) {
-      try {
-        const model = localStorage.getItem('rf_model') || 'car-damage-detection-5/1';
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = 640;
-        tempCanvas.height = 480;
-        tempCanvas.getContext('2d').drawImage(video, 0, 0, 640, 480);
-        const base64 = tempCanvas.toDataURL('image/jpeg', 0.7).split(',')[1];
-
-        const res = await fetch(`https://detect.roboflow.com/${model}?api_key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: base64
-        });
-        const data = await res.json();
-        overlayCanvas.width = overlayCanvas.clientWidth;
-        overlayCanvas.height = overlayCanvas.clientHeight;
-        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-        if (data.predictions && data.predictions.length > 0) {
-          const top = data.predictions[0];
-          detectedAiDamage = top;
-          const banner = document.getElementById('detectionBanner');
-          banner.classList.remove('hidden');
-          banner.textContent = `Detectado: ${top.class} (${Math.round(top.confidence * 100)}%)`;
-
-          // Dibujar recuadro sobre el daño
-          const scaleX = overlayCanvas.width / 640;
-          const scaleY = overlayCanvas.height / 480;
-          const bx = (top.x - top.width / 2) * scaleX;
-          const by = (top.y - top.height / 2) * scaleY;
-          overlayCtx.strokeStyle = '#22c55e';
-          overlayCtx.lineWidth = 3;
-          overlayCtx.strokeRect(bx, by, top.width * scaleX, top.height * scaleY);
-        } else {
-          detectedAiDamage = null;
-          document.getElementById('detectionBanner').classList.add('hidden');
-        }
-      } catch (e) {
-        console.warn('IA error:', e);
+        hint.className = 'self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
       }
     }
 
     function capturePhoto(isAuto) {
-      // Capturar imagen a alta resolución desde el vídeo
       const capCanvas = document.createElement('canvas');
       capCanvas.width = video.videoWidth || 1280;
       capCanvas.height = video.videoHeight || 720;
@@ -444,8 +461,8 @@
 
       const step = STEPS[currentStep];
       const partName = currentStep === 4 ? document.getElementById('partSelect').value : step.name;
-      const damageType = currentStep === 4
-        ? (detectedAiDamage ? `${detectedAiDamage.class} (${document.getElementById('damageSelect').value})` : document.getElementById('damageSelect').value)
+      const damageLabel = currentStep === 4
+        ? (aiPrediction ? `${aiPrediction.class} · ${document.getElementById('damageSelect').value}` : document.getElementById('damageSelect').value)
         : 'Vista general';
 
       captures.push({
@@ -453,7 +470,7 @@
         stepId: currentStep,
         type: step.type,
         title: partName,
-        damage: damageType,
+        damage: damageLabel,
         validated: isGreenValid,
         img: dataUrl
       });
@@ -461,7 +478,6 @@
       document.getElementById('photoCount').textContent = captures.length;
       greenStreakFrames = 0;
 
-      // Avance automático fluido en las 4 vistas generales
       if (currentStep < 4) {
         currentStep++;
       }
@@ -509,7 +525,7 @@
               <div class="p-2 flex items-center justify-between">
                 <span class="text-xs font-bold text-white">${item.title}</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
-                  ${item.validated ? '✓ Válida' : 'Manual'}
+                  ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
                 </span>
               </div>
             </div>`;
@@ -517,7 +533,7 @@
       }
 
       if (parts.length === 0) {
-        partsDiv.innerHTML = '<p class="text-xs text-slate-500">No se han registrado piezas dañadas todavía.</p>';
+        partsDiv.innerHTML = '<p class="text-xs text-slate-500">Sin piezas dañadas registradas.</p>';
       } else {
         parts.forEach(item => {
           partsDiv.innerHTML += `
@@ -528,7 +544,7 @@
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-xs font-bold text-white">${item.title}</span>
                     <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
-                      ${item.validated ? '✓ Luz Verde' : 'Manual'}
+                      ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
                     </span>
                   </div>
                   <p class="text-xs text-amber-400 font-semibold mt-1">${item.damage}</p>
@@ -548,7 +564,7 @@
       let total = 0;
 
       if (parts.length === 0) {
-        rowsDiv.innerHTML = '<p class="text-slate-500">Añade fotos de piezas dañadas para calcular tiempos y costes.</p>';
+        rowsDiv.innerHTML = '<p class="text-slate-500">Registra piezas dañadas para obtener la estimación secundaria.</p>';
         document.getElementById('valuationTotal').textContent = '0,00 €';
         return;
       }
@@ -565,7 +581,7 @@
           <div class="flex justify-between items-start py-1.5 border-b border-slate-800/70">
             <div>
               <div class="font-semibold text-slate-200">${p.title}</div>
-              <div class="text-[11px] text-slate-400">${isReplace ? 'Sustitución + Pintura' : 'Reparación chapa (' + hours + 'h) + Pintura'}</div>
+              <div class="text-[11px] text-slate-400">${isReplace ? 'Sustitución + Pintura' : 'Reparación (' + hours + 'h) + Pintura'}</div>
             </div>
             <span class="font-mono font-bold text-slate-200">${subtotal.toFixed(2)} €</span>
           </div>`;
@@ -592,6 +608,7 @@
     function saveSettings() {
       localStorage.setItem('rf_api_key', document.getElementById('rfApiKey').value.trim());
       localStorage.setItem('rf_model', document.getElementById('rfModel').value.trim());
+      refreshAiBadge();
       closeSettings();
     }
 
