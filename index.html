@@ -126,15 +126,7 @@
           </div>
           <div id="damageSelectWrapper" class="sm:col-span-1">
             <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Estado / Daño</label>
-            <select id="damageSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-1.5 border border-slate-700 focus:border-blue-500 focus:outline-none">
-              <option value="Estado correcto / Sin daños">Estado correcto / Sin daños</option>
-              <option value="Abolladura">Abolladura</option>
-              <option value="Arañazo / Roce">Arañazo / Roce</option>
-              <option value="Deformación">Deformación</option>
-              <option value="Rotura / Grieta">Rotura / Grieta</option>
-              <option value="Descuadre / Patillas rotas (holgura)">Descuadre / Patillas rotas (holgura)</option>
-              <option value="Impacto / Chinazo en luna">Impacto / Chinazo en luna</option>
-            </select>
+            <select id="damageSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-1.5 border border-slate-700 focus:border-blue-500 focus:outline-none"></select>
           </div>
         </div>
 
@@ -143,7 +135,7 @@
           <input
             id="captureNoteInput"
             type="text"
-            placeholder="Ej. faro con holgura interna, roce llanta, km..."
+            placeholder="Ej. carcasa retrovisor rota, motor no pliega, llanta del. izq..."
             class="w-full bg-transparent text-white placeholder-slate-400 text-xs focus:outline-none select-text"
           />
           <button onclick="clearCaptureNote()" title="Limpiar" class="text-xs text-slate-400 hover:text-white px-1">✕</button>
@@ -274,7 +266,7 @@
       </div>
 
       <div class="space-y-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Lateral Derecho y Piezas</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Lateral Derecho, Retrovisor y Llantas</h2>
         <div id="rightGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
 
@@ -284,7 +276,7 @@
       </div>
 
       <div class="space-y-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">4. Lateral Izquierdo y Piezas</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">4. Lateral Izquierdo, Retrovisor y Llantas</h2>
         <div id="leftGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
 
@@ -353,19 +345,19 @@
         id: 2,
         pill: '3. Lateral Derecho + Piezas',
         badge: '3. LATERAL DERECHO + PIEZAS',
-        hint: 'Vista lateral o despliega Opciones para elegir pieza dañada',
+        hint: 'Vista lateral, retrovisor derecho o llantas derechas',
         group: 'right',
         mode: 'select',
         options: [
           'Lateral derecho (vista general)',
+          'Retrovisor derecho',
+          'Llanta delantera derecha',
+          'Llanta trasera derecha',
           'Aleta delantera derecha',
           'Puerta delantera derecha',
           'Puerta trasera derecha',
           'Aleta trasera derecha',
-          'Estribo / Talonera derecha',
-          'Retrovisor derecho',
-          'Llanta / Neumático delantero der.',
-          'Llanta / Neumático trasero der.'
+          'Estribo / Talonera derecha'
         ],
         autoNext: null
       },
@@ -398,19 +390,19 @@
         id: 5,
         pill: '6. Lateral Izquierdo + Piezas',
         badge: '6. LATERAL IZQUIERDO + PIEZAS',
-        hint: 'Vista lateral o despliega Opciones para elegir pieza dañada',
+        hint: 'Vista lateral, retrovisor izquierdo o llantas izquierdas',
         group: 'left',
         mode: 'select',
         options: [
           'Lateral izquierdo (vista general)',
+          'Retrovisor izquierdo',
+          'Llanta delantera izquierda',
+          'Llanta trasera izquierda',
           'Aleta delantera izquierda',
           'Puerta delantera izquierda',
           'Puerta trasera izquierda',
           'Aleta trasera izquierda',
-          'Estribo / Talonera izquierda',
-          'Retrovisor izquierdo',
-          'Llanta / Neumático delantero izq.',
-          'Llanta / Neumático trasero izq.'
+          'Estribo / Talonera izquierda'
         ],
         autoNext: null
       },
@@ -447,6 +439,10 @@
 
     const DAMAGE_OPTIONS = [
       'Estado correcto / Sin daños',
+      'Carcasa rota',
+      'Intermitente roto',
+      'Espejo roto',
+      'Motor no funciona',
       'Abolladura',
       'Arañazo / Roce',
       'Deformación',
@@ -482,6 +478,11 @@
     const video = document.getElementById('video');
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+
+    function populateDamageSelect() {
+      const selectEl = document.getElementById('damageSelect');
+      selectEl.innerHTML = DAMAGE_OPTIONS.map(opt => `<option value="${escapeAttr(opt)}">${escapeAttr(opt)}</option>`).join('');
+    }
 
     function isLandscapeCompact() {
       return window.innerWidth > window.innerHeight && window.innerHeight < 560;
@@ -1105,9 +1106,9 @@
 
       const sections = [
         { key: 'front', title: '1. Frente, matrícula, paragolpes y faros' },
-        { key: 'right', title: '2. Lateral derecho y piezas' },
+        { key: 'right', title: '2. Lateral derecho, retrovisor y llantas' },
         { key: 'rear', title: '3. Trasera, matrícula, paragolpes y pilotos' },
-        { key: 'left', title: '4. Lateral izquierdo y piezas' },
+        { key: 'left', title: '4. Lateral izquierdo, retrovisor y llantas' },
         { key: 'glassRoof', title: '5. Lunas y techo' },
         { key: 'id', title: '6. Kilómetros y bastidor (VIN)' }
       ];
@@ -1181,7 +1182,7 @@
               type="text"
               value="${escapeAttr(item.note)}"
               oninput="updatePhotoNote(${item.id}, this.value)"
-              placeholder="Nota para asesor (ej. patilla faro rota, sin daños)..."
+              placeholder="Nota para asesor (ej. carcasa retrovisor rota, motor no pliega)..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none select-text"
             />
           </div>
@@ -1204,9 +1205,9 @@
       document.getElementById('vinInput').value = vehicleMeta.vin;
 
       renderGroup('frontGroup', captures.filter(c => c.group === 'front'), 'Sin fotos de frente, paragolpes delantero o faros.');
-      renderGroup('rightGroup', captures.filter(c => c.group === 'right'), 'Sin fotos del lateral derecho ni piezas.');
+      renderGroup('rightGroup', captures.filter(c => c.group === 'right'), 'Sin fotos del lateral derecho, retrovisor o llantas.');
       renderGroup('rearGroup', captures.filter(c => c.group === 'rear'), 'Sin fotos de trasera, paragolpes trasero o pilotos.');
-      renderGroup('leftGroup', captures.filter(c => c.group === 'left'), 'Sin fotos del lateral izquierdo ni piezas.');
+      renderGroup('leftGroup', captures.filter(c => c.group === 'left'), 'Sin fotos del lateral izquierdo, retrovisor o llantas.');
       renderGroup('glassRoofGroup', captures.filter(c => c.group === 'glassRoof'), 'Sin fotos de lunas o techo.');
       renderGroup('idGroup', captures.filter(c => c.group === 'id'), 'Sin fotos de kilómetros ni bastidor.');
     }
@@ -1218,6 +1219,7 @@
       renderSummary();
     }
 
+    populateDamageSelect();
     updateStepUI();
     loadLocalDamageModel();
     startCamera();
