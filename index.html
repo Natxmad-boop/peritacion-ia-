@@ -29,12 +29,13 @@
       z-index: 0;
       background: #000;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .glass-dark {
       background: rgba(10, 15, 28, 0.88);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
-    /* Ajustes específicos cuando la pantalla está girada (landscape) */
     @media (orientation: landscape) and (max-height: 540px) {
       #guideFrame {
         height: 44vh !important;
@@ -103,20 +104,20 @@
         </button>
       </div>
 
-      <!-- MENÚ DESPLEGABLE DE PIEZA, DAÑO Y NOTA (SE ABRE/CIERRA AL TOCAR "OPCIONES") -->
+      <!-- MENÚ DESPLEGABLE DE PIEZA, ESTADO/DAÑO Y NOTA -->
       <div id="optionsDrawer" class="hidden max-w-2xl mx-auto w-full glass-dark border border-slate-700/90 rounded-2xl p-2.5 shadow-2xl space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span id="zoneTitleLabel" class="text-[10px] text-blue-300 font-bold uppercase tracking-wider">Detalle de zona y observación</span>
           <span id="surfaceSignalText" class="text-[10px] text-emerald-400 font-semibold">Óptico local</span>
         </div>
 
-        <!-- SELECTORES DE PIEZA Y DAÑO (VISIBLES EN PASOS CON PIEZAS) -->
+        <!-- SELECTOR DE PIEZA (EN PASOS CON PIEZAS) + ESTADO/DAÑO (EN TODOS LOS PASOS) -->
         <div id="partSelectorFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div>
+          <div id="partSelectWrapper">
             <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Pieza / Elemento</label>
             <select id="partSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-1.5 border border-slate-700 focus:border-blue-500 focus:outline-none"></select>
           </div>
-          <div>
+          <div id="damageSelectWrapper" class="sm:col-span-1">
             <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Estado / Daño</label>
             <select id="damageSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-1.5 border border-slate-700 focus:border-blue-500 focus:outline-none">
               <option value="Estado correcto / Sin daños">Estado correcto / Sin daños</option>
@@ -144,7 +145,7 @@
       </div>
     </div>
 
-    <!-- ZONA CENTRAL DE ENCUADRE LIMPIA (SIN MENÚS ESTORBANDO) -->
+    <!-- ZONA CENTRAL DE ENCUADRE LIMPIA -->
     <div class="flex-1 flex flex-col items-center justify-center px-3.5 py-1 pointer-events-none">
       <div id="guideFrame" class="relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-2.5 bg-black/10 transition-colors duration-150">
         <div class="flex justify-between items-center gap-2">
@@ -575,7 +576,6 @@
       rotationPauseUntil = performance.now() + 500;
       prevFrameGray = null;
       candidateStreak = 0;
-      // Al girar a horizontal, colapsamos el menú automáticamente para dejar limpia la cámara
       if (isLandscapeCompact() && optionsDrawerOpen) {
         toggleOptionsDrawer(false);
       }
@@ -616,7 +616,6 @@
       candidateStreak = 0;
       greenHoldFrames = 0;
 
-      // Rellenar desplegable de pasos
       const dropdown = document.getElementById('stepSelectDropdown');
       dropdown.innerHTML = STEPS.map((s, idx) => {
         const countInStep = captures.filter(c => c.stepId === idx).length;
@@ -624,16 +623,18 @@
         return `<option value="${idx}" ${idx === currentStep ? 'selected' : ''}>${prefix}${s.pill}</option>`;
       }).join('');
 
-      // Actualizar contenido del cajón desplegable Opciones
-      const partFields = document.getElementById('partSelectorFields');
       document.getElementById('zoneTitleLabel').textContent = step.badge;
+      const partWrapper = document.getElementById('partSelectWrapper');
+      const damageWrapper = document.getElementById('damageSelectWrapper');
 
       if (step.mode === 'select') {
-        partFields.classList.remove('hidden');
+        partWrapper.classList.remove('hidden');
+        damageWrapper.className = 'sm:col-span-1';
         const partSelect = document.getElementById('partSelect');
         partSelect.innerHTML = step.options.map(opt => `<option value="${escapeAttr(opt)}">${escapeAttr(opt)}</option>`).join('');
       } else {
-        partFields.classList.add('hidden');
+        partWrapper.classList.add('hidden');
+        damageWrapper.className = 'sm:col-span-2';
       }
     }
 
@@ -822,7 +823,7 @@
 
       const step = STEPS[currentStep];
       const title = step.mode === 'select' ? document.getElementById('partSelect').value : step.defaultTitle;
-      const damage = step.mode === 'select' ? document.getElementById('damageSelect').value : 'Control de expediente';
+      const status = document.getElementById('damageSelect').value;
       const noteInput = document.getElementById('captureNoteInput');
       const noteText = noteInput.value.trim();
 
@@ -830,9 +831,9 @@
         id: Date.now(),
         stepId: currentStep,
         group: step.group,
-        hasDamageSelector: step.mode === 'select',
+        hasPartSelector: step.mode === 'select',
         title,
-        damage,
+        damage: status,
         note: noteText,
         validated: currentStableState === 'green',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -931,7 +932,7 @@
 
     function fileNameForCapture(item, index) {
       const platePrefix = vehicleMeta.plate ? `${vehicleMeta.plate}_` : '';
-      const base = `${platePrefix}${String(index + 1).padStart(2, '0')}_${item.title}_${item.hasDamageSelector ? item.damage : ''}`
+      const base = `${platePrefix}${String(index + 1).padStart(2, '0')}_${item.title}_${item.damage || ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '');
@@ -1044,9 +1045,9 @@
           lines.push('- Sin capturas');
         } else {
           items.forEach(it => {
-            const detail = it.hasDamageSelector ? ` [${it.damage}]` : '';
+            const stateTag = it.damage ? ` [${it.damage}]` : '';
             const note = it.note ? ` — Nota asesor: ${it.note}` : '';
-            lines.push(`- ${it.title}${detail} (${it.validated ? 'Luz verde' : 'Sin validar'})${note}`);
+            lines.push(`- ${it.title}${stateTag} (${it.validated ? 'Luz verde' : 'Sin validar'})${note}`);
           });
         }
         lines.push('');
@@ -1062,16 +1063,6 @@
 
     function cardHtml(item) {
       const checked = selectedIds.has(item.id);
-      const damageField = item.hasDamageSelector
-        ? `
-          <select
-            onchange="updatePhotoDamage(${item.id}, this.value)"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold focus:border-blue-500 focus:outline-none"
-          >
-            ${renderDamageSelectOptions(item.damage)}
-          </select>`
-        : `<div class="text-[11px] text-slate-400 px-0.5">${escapeAttr(item.damage)} · ${item.timestamp}</div>`;
-
       return `
         <div class="bg-slate-900 border ${checked ? 'border-emerald-400' : 'border-slate-800'} rounded-2xl overflow-hidden flex flex-col shadow-sm">
           <div class="relative group">
@@ -1087,7 +1078,7 @@
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${item.validated ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
-                  ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
+                  ${item.validated ? '✓ Luz Verde' : 'Sin validar'} · ${item.timestamp || ''}
                 </span>
                 <div class="flex items-center gap-1.5">
                   <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
@@ -1105,7 +1096,12 @@
                 placeholder="Nombre de pieza o toma..."
                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none select-text"
               />
-              ${damageField}
+              <select
+                onchange="updatePhotoDamage(${item.id}, this.value)"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold focus:border-blue-500 focus:outline-none"
+              >
+                ${renderDamageSelectOptions(item.damage)}
+              </select>
             </div>
             <input
               type="text"
