@@ -7,10 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link
-    rel="manifest"
-    href="data:application/manifest+json,%7B%22name%22%3A%22Recepci%C3%B3n%20Taller%22%2C%22short_name%22%3A%22Taller%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22any%22%2C%22background_color%22%3A%22%23060911%22%2C%22theme_color%22%3A%22%23060911%22%7D"
-  />
+  <link rel="manifest" href="./manifest.json" />
   <title>Recepción y Peritación Taller</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
@@ -601,7 +598,11 @@
           video.srcObject.getTracks().forEach(t => t.stop());
         }
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
           audio: false
         });
         video.srcObject = stream;
@@ -821,10 +822,10 @@
 
     function capturePhoto() {
       const capCanvas = document.createElement('canvas');
-      capCanvas.width = video.videoWidth || 1280;
-      capCanvas.height = video.videoHeight || 720;
+      capCanvas.width = video.videoWidth || 1920;
+      capCanvas.height = video.videoHeight || 1080;
       capCanvas.getContext('2d').drawImage(video, 0, 0, capCanvas.width, capCanvas.height);
-      const dataUrl = capCanvas.toDataURL('image/jpeg', 0.88);
+      const dataUrl = capCanvas.toDataURL('image/jpeg', 0.95);
 
       if (navigator.vibrate) navigator.vibrate(50);
 
@@ -908,7 +909,7 @@
             }
           }
 
-          resolve(out.toDataURL('image/jpeg', 0.9));
+          resolve(out.toDataURL('image/jpeg', 0.95));
         };
         img.onerror = () => resolve(item.img);
         img.src = item.img;
@@ -1217,6 +1218,10 @@
       selectedIds.delete(id);
       document.getElementById('photoCount').textContent = captures.length;
       renderSummary();
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
     populateDamageSelect();
