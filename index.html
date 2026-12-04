@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#060911" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link
+    rel="manifest"
+    href="data:application/manifest+json,%7B%22name%22%3A%22Recepci%C3%B3n%20Taller%22%2C%22short_name%22%3A%22Taller%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22any%22%2C%22background_color%22%3A%22%23060911%22%2C%22theme_color%22%3A%22%23060911%22%7D"
+  />
   <title>Recepción y Peritación Taller</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
@@ -402,7 +410,7 @@
           'Estribo / Talonera izquierda',
           'Retrovisor izquierdo',
           'Llanta / Neumático delantero izq.',
-          'Ll informático / Neumático trasero izq.'.replace('informático', 'ático')
+          'Llanta / Neumático trasero izq.'
         ],
         autoNext: null
       },
@@ -848,7 +856,6 @@
       updateStepUI();
     }
 
-    // Imprime al pie de la foto el título, estado y nota actualizados al guardarla al carrete
     function buildAnnotatedDataUrl(item) {
       return new Promise(resolve => {
         const img = new Image();
