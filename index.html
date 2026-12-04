@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Peritación Guiada Local - Expediente</title>
+  <title>Recepción y Peritación Taller</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <style>
@@ -13,13 +13,13 @@
       width: 100%;
       min-height: 100%;
       overscroll-behavior: none;
-      background: #090d16;
+      background: #060911;
       color: #f8fafc;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
     }
-    .led-green { box-shadow: 0 0 20px #22c55e, inset 0 0 6px #bbf7d0; }
-    .led-amber { box-shadow: 0 0 14px #f59e0b; }
-    .led-red { box-shadow: 0 0 14px #ef4444; }
+    .led-green { box-shadow: 0 0 18px #10b981, inset 0 0 5px #a7f3d0; }
+    .led-amber { box-shadow: 0 0 12px #f59e0b; }
+    .led-red { box-shadow: 0 0 12px #ef4444; }
     #video {
       position: fixed;
       inset: 0;
@@ -29,6 +29,13 @@
       z-index: 0;
       background: #000;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-dark {
+      background: rgba(10, 15, 28, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
   </style>
 </head>
 <body class="min-h-screen w-full flex flex-col overflow-x-hidden select-none">
@@ -36,245 +43,384 @@
   <video id="video" autoplay playsinline muted></video>
   <canvas id="procCanvas" class="hidden"></canvas>
 
-  <!-- PANTALLA 1: CÁMARA GUIADA -->
+  <!-- PANTALLA 1: CÁMARA PROFESIONAL -->
   <div id="cameraScreen" class="relative z-10 min-h-screen w-full flex flex-col justify-between">
 
-    <!-- CABECERA -->
-    <div class="bg-gradient-to-b from-black/90 via-black/65 to-transparent pt-2.5 pb-3 px-3">
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full">
-          <div id="ledLight" class="w-3.5 h-3.5 rounded-full bg-amber-400 led-amber"></div>
-          <span id="ledStatusText" class="text-xs font-bold uppercase tracking-wide text-amber-300">Comprobando...</span>
+    <!-- BARRA SUPERIOR TÉCNICA -->
+    <div class="bg-gradient-to-b from-black/95 via-black/75 to-transparent pt-2.5 pb-3 px-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <!-- SEMÁFORO DE VALIDACIÓN -->
+        <div class="flex items-center gap-2 glass-dark border border-slate-700/80 px-3 py-1.5 rounded-full">
+          <div id="ledLight" class="w-3 h-3 rounded-full bg-amber-400 led-amber"></div>
+          <span id="ledStatusText" class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Comprobando</span>
         </div>
 
-        <div class="flex items-center gap-2">
-          <span id="modelStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold">
-            En dispositivo
-          </span>
-          <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium">
-            Auto: OFF
+        <!-- SELECTOR DE MODO DE ENTRADA + ESTADO -->
+        <div class="flex items-center gap-1.5">
+          <select id="intakeModeSelect" onchange="changeIntakeMode(this.value)" class="glass-dark border border-slate-700 text-slate-100 text-[11px] font-semibold rounded-full px-2.5 py-1.5 focus:outline-none">
+            <option value="carroceria">Carrocería</option>
+            <option value="mecanica">Mecánica / Recepción</option>
+            <option value="lunas">Lunas</option>
+          </select>
+          <button id="autoShootBtn" onclick="toggleAutoShoot()" class="text-[11px] px-2.5 py-1.5 rounded-full glass-dark border border-slate-700 text-slate-300 font-semibold">
+            Auto OFF
           </button>
         </div>
       </div>
 
-      <!-- PASOS GUIADOS DEL EXPEDIENTE -->
-      <div class="flex gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
-        <button onclick="selectStep(0)" id="pill-0" class="shrink-0 py-1 px-2.5 rounded bg-blue-600 text-white">1. Frente + Matrícula</button>
-        <button onclick="selectStep(1)" id="pill-1" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">2. Paragolpes Del.</button>
-        <button onclick="selectStep(2)" id="pill-2" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">3. Luna Del.</button>
-        <button onclick="selectStep(3)" id="pill-3" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">4. Lat. Der + Piezas</button>
-        <button onclick="selectStep(4)" id="pill-4" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">5. Lat. Izq + Piezas</button>
-        <button onclick="selectStep(5)" id="pill-5" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">6. Trasera + Matrícula</button>
-        <button onclick="selectStep(6)" id="pill-6" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">7. Paragolpes Tras.</button>
-        <button onclick="selectStep(7)" id="pill-7" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">8. Luna Tras.</button>
-        <button onclick="selectStep(8)" id="pill-8" class="shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400">9. Km y Bastidor</button>
-      </div>
+      <!-- CARRIL DE PASOS DEL PROTOCOLO -->
+      <div id="stepRail" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px] font-semibold"></div>
     </div>
 
-    <!-- MARCO CENTRAL ADAPTABLE A VERTICAL Y HORIZONTAL -->
-    <div class="flex-1 flex flex-col items-center justify-center px-4 py-1 pointer-events-none">
-      <div id="guideFrame" class="w-full max-w-lg h-[40vh] sm:h-[50vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15">
-        <div class="flex justify-between items-start gap-2">
-          <span id="stepBadge" class="bg-black/80 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+    <!-- ZONA CENTRAL DE ENCUADRE Y CONTROLES CONTEXTUALES -->
+    <div class="flex-1 flex flex-col items-center justify-center px-3.5 py-1 pointer-events-none">
+      <!-- VISOR ÓPTICO CON GUÍAS DE ESQUINA -->
+      <div id="guideFrame" class="relative w-full max-w-lg h-[38vh] sm:h-[48vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/10 transition-colors duration-150">
+        <div class="flex justify-between items-center gap-2">
+          <span id="stepBadge" class="glass-dark border border-white/10 text-white text-[11px] font-bold tracking-wide px-2.5 py-1 rounded-lg">
             1. FRENTE + MATRÍCULA
           </span>
-          <span id="qualityScoreBadge" class="bg-black/80 text-slate-300 text-xs font-mono px-2 py-1 rounded-lg">
-            Nitidez: --
-          </span>
+          <div class="flex items-center gap-1.5">
+            <span id="modelStatusBadge" class="glass-dark border border-emerald-500/40 text-emerald-300 text-[10px] font-semibold px-2 py-1 rounded-lg">
+              Local
+            </span>
+            <span id="qualityScoreBadge" class="glass-dark border border-white/10 text-slate-300 text-[11px] font-mono px-2 py-1 rounded-lg">
+              Nitidez --
+            </span>
+          </div>
         </div>
 
-        <div id="localSignalBanner" class="self-center bg-slate-900/90 border border-slate-700 text-white px-3 py-1 rounded-xl text-xs font-semibold shadow-lg text-center">
-          Encuadra y mantén un momento...
+        <div id="localSignalBanner" class="self-center glass-dark border border-slate-700/80 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium shadow-lg text-center max-w-xs">
+          Encuadra el vehículo sin reflejos...
         </div>
 
-        <div id="guideHint" class="self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center">
-          Encuadra el frente asegurándote de que se lea la matrícula
+        <div id="guideHint" class="self-center bg-black/85 border border-amber-400/30 text-amber-300 text-[11px] font-medium px-3 py-1 rounded-full text-center">
+          Asegura que la matrícula frontal se lea con claridad
         </div>
       </div>
 
-      <!-- SELECTOR DE PIEZA Y DEFECTO EN LATERALES (PASOS 3 Y 4) -->
-      <div id="partSelectorBar" class="hidden pointer-events-auto mt-2 w-full max-w-lg bg-slate-900/95 border border-slate-700 rounded-xl p-2">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span id="lateralTitleLabel" class="text-[11px] text-slate-300 font-semibold uppercase">Pieza del lateral y daño:</span>
-          <span id="surfaceSignalText" class="text-[11px] text-emerald-400 font-bold">Detalle local</span>
+      <!-- PANEL DESPLEGABLE PROFESIONAL PARA PIEZAS / ÓPTICAS / LUNAS / TECHO -->
+      <div id="partSelectorBar" class="hidden pointer-events-auto mt-2.5 w-full max-w-lg glass-dark border border-slate-700/90 rounded-2xl p-2.5 shadow-xl space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="zoneTitleLabel" class="text-[11px] text-slate-300 font-bold uppercase tracking-wider">Elemento y estado</span>
+          <span id="surfaceSignalText" class="text-[11px] text-emerald-400 font-semibold">Detalle activo</span>
         </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <select id="partSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-600"></select>
-          <select id="damageSelect" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-600">
-            <option value="Sin daño (vista lateral)">Sin daño (vista lateral)</option>
-            <option value="Abolladura">Abolladura</option>
-            <option value="Arañazo / Roce">Arañazo / Roce</option>
-            <option value="Deformación">Deformación</option>
-            <option value="Rotura / Grieta">Rotura / Grieta</option>
-            <option value="Descuadre">Descuadre</option>
-          </select>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Pieza / Componente</label>
+            <select id="partSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-2 border border-slate-700 focus:border-blue-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Estado / Daño detectado</label>
+            <select id="damageSelect" class="w-full bg-slate-900 text-white text-xs font-medium rounded-xl px-2.5 py-2 border border-slate-700 focus:border-blue-500 focus:outline-none">
+              <option value="Estado correcto / Sin daños">Estado correcto / Sin daños</option>
+              <option value="Abolladura">Abolladura</option>
+              <option value="Arañazo / Roce">Arañazo / Roce</option>
+              <option value="Deformación">Deformación</option>
+              <option value="Rotura / Grieta">Rotura / Grieta</option>
+              <option value="Descuadre / Patillas rotas (holgura)">Descuadre / Patillas rotas (holgura)</option>
+              <option value="Impacto / Chinazo en luna">Impacto / Chinazo en luna</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <!-- CAMPO RÁPIDO DE NOTA / DEFECTO PARA LA PRÓXIMA FOTO -->
-      <div class="pointer-events-auto mt-2 w-full max-w-lg bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
-        <span class="text-[11px] text-amber-300 font-semibold shrink-0">Defecto / Nota:</span>
+      <!-- NOTA RÁPIDA DE RECEPCIÓN PARA EL ASESOR -->
+      <div class="pointer-events-auto mt-2 w-full max-w-lg glass-dark border border-slate-700/80 rounded-xl px-3 py-2 flex items-center gap-2 shadow-lg">
+        <span class="text-[11px] text-blue-300 font-bold uppercase tracking-wider shrink-0">Nota:</span>
         <input
           id="captureNoteInput"
           type="text"
-          placeholder="Ej. hundimiento en puerta, impacto en luna, km..."
+          placeholder="Ej. faro izq. con holgura interna, roce en llanta, km..."
           class="w-full bg-transparent text-white placeholder-slate-400 text-xs focus:outline-none select-text"
         />
-        <button onclick="clearCaptureNote()" title="Borrar nota" class="text-xs text-slate-400 hover:text-white px-1">✕</button>
+        <button onclick="clearCaptureNote()" title="Limpiar" class="text-xs text-slate-400 hover:text-white px-1">✕</button>
       </div>
     </div>
 
-    <!-- CONTROLES INFERIORES -->
-    <div class="bg-gradient-to-t from-black via-black/90 to-transparent pt-2.5 pb-4 px-4 flex items-center justify-between">
-      <button onclick="openSummary()" class="flex flex-col items-center justify-center w-20 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs">
-        <span id="photoCount" class="text-base font-bold text-white">0</span>
-        <span class="text-[10px] text-slate-400">Fotos</span>
+    <!-- DOCK INFERIOR DE DISPARO -->
+    <div class="bg-gradient-to-t from-black via-black/95 to-transparent pt-3 pb-5 px-4 flex items-center justify-between gap-3">
+      <button onclick="openSummary()" class="flex flex-col items-center justify-center w-22 px-3 py-2 rounded-2xl glass-dark border border-slate-700/90 active:scale-95">
+        <span id="photoCount" class="text-base font-bold text-white leading-tight">0</span>
+        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Capturas</span>
       </button>
 
-      <button id="shutterBtn" onclick="capturePhoto()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white bg-slate-700 flex items-center justify-center shadow-2xl active:scale-95">
-        <div id="shutterInner" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400"></div>
+      <button id="shutterBtn" onclick="capturePhoto()" class="w-18 h-18 sm:w-20 sm:h-20 rounded-full border-4 border-white/90 bg-slate-900/80 p-1.5 flex items-center justify-center shadow-2xl active:scale-95 transition-transform">
+        <div id="shutterInner" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400 transition-colors"></div>
       </button>
 
-      <button id="finishBtn" onclick="openSummary()" class="w-20 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center shadow-lg">
-        Resumen
+      <button id="finishBtn" onclick="openSummary()" class="px-4 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold tracking-wide shadow-lg active:scale-95">
+        Expediente
       </button>
     </div>
 
-    <!-- AVISO SI SE BLOQUEA LA CÁMARA -->
+    <!-- PANTALLA DE ERROR DE CÁMARA -->
     <div id="cameraErrorBox" class="hidden fixed inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
-      <div class="text-4xl mb-3">📷</div>
-      <h2 class="text-lg font-bold text-white mb-2">No se pudo abrir la cámara</h2>
-      <p id="cameraErrorMsg" class="text-sm text-slate-300 mb-5">Abre esta página en Safari o Chrome y concede permiso de cámara.</p>
-      <button onclick="startCamera()" class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Reintentar cámara</button>
+      <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-xl mb-3">📷</div>
+      <h2 class="text-base font-bold text-white mb-1.5">Acceso a cámara requerido</h2>
+      <p id="cameraErrorMsg" class="text-xs text-slate-400 max-w-xs mb-5">Abre esta web en Safari o Chrome y permite el acceso a la cámara trasera.</p>
+      <button onclick="startCamera()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">Activar cámara</button>
     </div>
   </div>
 
-  <!-- PANTALLA 2: RESUMEN POR ZONAS + EDICIÓN + GUARDAR EN CARRETE -->
+  <!-- PANTALLA 2: EXPEDIENTE FOTOGRÁFICO PROFESIONAL -->
   <div id="summaryScreen" class="hidden relative z-20 min-h-screen w-full flex flex-col bg-slate-950">
-    <div class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
+    <!-- CABECERA STICKY -->
+    <div class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
       <div>
-        <h1 class="text-base font-bold text-white">Expediente de Peritación</h1>
-        <p id="summarySubtitle" class="text-xs text-slate-400">0 fotos registradas · 0 seleccionadas</p>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-bold text-white tracking-tight">Acta Fotográfica de Recepción</h1>
+          <span id="summaryModeTag" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">Carrocería</span>
+        </div>
+        <p id="summarySubtitle" class="text-xs text-slate-400 mt-0.5">0 fotos · 0 seleccionadas</p>
       </div>
-      <button onclick="backToCamera()" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
-        + Cámara
+      <button onclick="backToCamera()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">
+        + Seguir capturando
       </button>
     </div>
 
-    <div class="p-4 space-y-5 flex-1">
-      <!-- DATOS RÁPIDOS DE VEHÍCULO -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Datos del vehículo</div>
+    <div class="p-4 space-y-5 flex-1 max-w-4xl w-full mx-auto">
+
+      <!-- FICHA DE IDENTIFICACIÓN DEL VEHÍCULO -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Identificación del vehículo</span>
+          <span class="text-[11px] text-slate-500">Se incluye en el resumen</span>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input
-            id="vinInput"
+            id="plateInput"
             type="text"
             oninput="updateVehicleMeta()"
-            placeholder="Nº Bastidor (VIN)"
-            class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 uppercase select-text"
+            placeholder="Matrícula (ej. 1234 ABC)"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 uppercase font-semibold select-text focus:border-blue-500 focus:outline-none"
           />
           <input
             id="kmInput"
             type="text"
             oninput="updateVehicleMeta()"
-            placeholder="Kilómetros (ej. 124.500 km)"
-            class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 select-text"
+            placeholder="Kilómetros (ej. 86.420 km)"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-semibold select-text focus:border-blue-500 focus:outline-none"
           />
           <input
-            id="plateInput"
+            id="vinInput"
             type="text"
             oninput="updateVehicleMeta()"
-            placeholder="Matrícula (opcional)"
-            class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 uppercase select-text"
+            placeholder="Bastidor / VIN (17 dígitos)"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 uppercase font-mono select-text focus:border-blue-500 focus:outline-none"
           />
         </div>
       </div>
 
-      <!-- ACCIONES DE SELECCIÓN Y GUARDADO EN CARRETE -->
-      <div class="space-y-2">
+      <!-- BARRA DE ACCIONES DE EXPORTACIÓN -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3 space-y-2">
         <div class="grid grid-cols-2 gap-2">
           <button onclick="saveSelectedToGallery()" id="saveSelectedBtn" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold text-center">
-            🖼 Guardar seleccionadas (0)
+            Guardar seleccionadas (0)
           </button>
           <button onclick="toggleSelectAll()" id="selectAllBtn" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold text-center">
-            ☑ Seleccionar todas
+            Seleccionar todas
           </button>
         </div>
-        <button onclick="copyReportText()" id="copyReportBtn" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold text-center">
-          📋 Copiar resumen del expediente
+        <button onclick="copyReportText()" id="copyReportBtn" class="w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold text-center">
+          Copiar acta completa para asesor / DMS
         </button>
       </div>
 
-      <!-- ZONAS AGRUPADAS -->
-      <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Frente, Paragolpes y Luna Delantera</h2>
+      <!-- SECCIONES DEL EXPEDIENTE -->
+      <div class="space-y-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Frente, Matrícula, Paragolpes y Faros</h2>
         <div id="frontGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
 
-      <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Lateral Derecho y Piezas</h2>
-        <div id="rightGroup" class="space-y-3"></div>
+      <div class="space-y-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Lateral Derecho y Piezas</h2>
+        <div id="rightGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
 
-      <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Lateral Izquierdo y Piezas</h2>
-        <div id="leftGroup" class="space-y-3"></div>
-      </div>
-
-      <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Trasera, Paragolpes y Luna Trasera</h2>
+      <div class="space-y-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Trasera, Matrícula, Paragolpes y Pilotos</h2>
         <div id="rearGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
 
-      <div>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Kilómetros y Bastidor</h2>
+      <div class="space-y-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">4. Lateral Izquierdo y Piezas</h2>
+        <div id="leftGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="space-y-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">5. Lunas y Techo</h2>
+        <div id="glassRoofGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="space-y-2 pb-6">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">6. Kilómetros y Bastidor (VIN)</h2>
         <div id="idGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
     </div>
   </div>
 
+  <!-- VISOR MODAL DE FOTO EN GRANDE (LIGHTBOX) -->
+  <div id="photoModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h3 id="modalTitle" class="text-sm font-bold text-white">Vista previa</h3>
+        <p id="modalSubtitle" class="text-xs text-slate-400"></p>
+      </div>
+      <button onclick="closePhotoModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">
+        Cerrar ✕
+      </button>
+    </div>
+    <div class="flex-1 flex items-center justify-center my-3 overflow-hidden">
+      <img id="modalImg" src="" class="max-h-[75vh] max-w-full object-contain rounded-xl border border-slate-800" />
+    </div>
+    <div class="flex justify-end gap-2">
+      <button id="modalSaveBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+        Guardar en carrete
+      </button>
+    </div>
+  </div>
+
   <script>
     const STEPS = [
-      { id: 0, name: 'Frente + Matrícula', badge: '1. FRENTE + MATRÍCULA', hint: 'Encuadra el frente asegurando que se lea la matrícula', group: 'front', needsPart: false, autoNext: 1 },
-      { id: 1, name: 'Paragolpes Delantero', badge: '2. PARAGOLPES DELANTERO', hint: 'Revisa golpes, roces, rejillas o descuadres del paragolpes delantero', group: 'front', needsPart: false, autoNext: 2 },
-      { id: 2, name: 'Luna Delantera', badge: '3. LUNA DELANTERA', hint: 'Comprueba impactos de piedra, grietas o estado del parabrisas', group: 'front', needsPart: false, autoNext: 3 },
-      { id: 3, name: 'Lateral Derecho', badge: '4. LATERAL DERECHO + PIEZAS', hint: 'Vista lateral o selecciona la pieza dañada del lado derecho', group: 'right', needsPart: true, autoNext: null },
-      { id: 4, name: 'Lateral Izquierdo', badge: '5. LATERAL IZQUIERDO + PIEZAS', hint: 'Vista lateral o selecciona la pieza dañada del lado izquierdo', group: 'left', needsPart: true, autoNext: null },
-      { id: 5, name: 'Trasera + Matrícula', badge: '6. TRASERA + MATRÍCULA', hint: 'Encuadra la parte trasera con la matrícula visible', group: 'rear', needsPart: false, autoNext: 6 },
-      { id: 6, name: 'Paragolpes Trasero', badge: '7. PARAGOLPES TRASERO', hint: 'Revisa golpes, arañazos o deformaciones del paragolpes trasero', group: 'rear', needsPart: false, autoNext: 7 },
-      { id: 7, name: 'Luna Trasera', badge: '8. LUNA TRASERA', hint: 'Revisa la luneta trasera y posibles roturas o marcas', group: 'rear', needsPart: false, autoNext: 8 },
-      { id: 8, name: 'Km y Bastidor', badge: '9. KILÓMETROS Y BASTIDOR', hint: 'Enfoca con nitidez el cuadro de km o el número de bastidor', group: 'id', needsPart: false, autoNext: null }
+      {
+        id: 0,
+        pill: '1. Frente + Matrícula',
+        badge: '1. FRENTE + MATRÍCULA',
+        hint: 'Encuadra todo el frente con la matrícula legible',
+        group: 'front',
+        mode: 'general',
+        defaultTitle: 'Frente completo (con matrícula)',
+        autoNext: 1
+      },
+      {
+        id: 1,
+        pill: '2. Paragolpes / Faros',
+        badge: '2. PARAGOLPES DEL. Y FAROS',
+        hint: 'Revisa paragolpes delantero y patillas/encaje de faros',
+        group: 'front',
+        mode: 'select',
+        options: [
+          'Paragolpes delantero',
+          'Faro delantero derecho (revisar encaje/patillas)',
+          'Faro delantero izquierdo (revisar encaje/patillas)',
+          'Rejilla / Calandra delantera',
+          'Capó'
+        ],
+        autoNext: null
+      },
+      {
+        id: 2,
+        pill: '3. Lat. Derecho',
+        badge: '3. LATERAL DERECHO + PIEZAS',
+        hint: 'Haz vista lateral y luego pieza a pieza solo si hay daños',
+        group: 'right',
+        mode: 'select',
+        options: [
+          'Lateral derecho (vista general)',
+          'Aleta delantera derecha',
+          'Puerta delantera derecha',
+          'Puerta trasera derecha',
+          'Aleta trasera derecha',
+          'Estribo / Talonera derecha',
+          'Retrovisor derecho',
+          'Llanta / Neumático delantero der.',
+          'Llanta / Neumático trasero der.'
+        ],
+        autoNext: null
+      },
+      {
+        id: 3,
+        pill: '4. Trasera + Matrícula',
+        badge: '4. TRASERA + MATRÍCULA',
+        hint: 'Encuadra toda la trasera con la matrícula visible',
+        group: 'rear',
+        mode: 'general',
+        defaultTitle: 'Trasera completa (con matrícula)',
+        autoNext: 4
+      },
+      {
+        id: 4,
+        pill: '5. Paragolpes / Pilotos',
+        badge: '5. PARAGOLPES TRAS. Y PILOTOS',
+        hint: 'Revisa paragolpes trasero, portón y encaje de pilotos',
+        group: 'rear',
+        mode: 'select',
+        options: [
+          'Paragolpes trasero',
+          'Portón / Tapa maletero',
+          'Piloto trasero derecho (revisar encaje/patillas)',
+          'Piloto trasero izquierdo (revisar encaje/patillas)'
+        ],
+        autoNext: null
+      },
+      {
+        id: 5,
+        pill: '6. Lat. Izquierdo',
+        badge: '6. LATERAL IZQUIERDO + PIEZAS',
+        hint: 'Haz vista lateral y luego pieza a pieza solo si hay daños',
+        group: 'left',
+        mode: 'select',
+        options: [
+          'Lateral izquierdo (vista general)',
+          'Aleta delantera izquierda',
+          'Puerta delantera izquierda',
+          'Puerta trasera izquierda',
+          'Aleta trasera izquierda',
+          'Estribo / Talonera izquierda',
+          'Retrovisor izquierdo',
+          'Llanta / Neumático delantero izq.',
+          'Llanta / Neumático trasero izq.'
+        ],
+        autoNext: null
+      },
+      {
+        id: 6,
+        pill: '7. Lunas y Techo',
+        badge: '7. LUNAS Y TECHO',
+        hint: 'Enfoca parabrisas, luneta trasera o techo si presentan daños',
+        group: 'glassRoof',
+        mode: 'select',
+        options: [
+          'Luna delantera (parabrisas)',
+          'Luna trasera (luneta)',
+          'Techo',
+          'Luna lateral / Custodia'
+        ],
+        autoNext: null
+      },
+      {
+        id: 7,
+        pill: '8. Km y Bastidor',
+        badge: '8. KILÓMETROS Y BASTIDOR',
+        hint: 'Captura obligatoria de cuadro de km y nº de bastidor',
+        group: 'id',
+        mode: 'select',
+        options: [
+          'Cuadro de instrumentos (Kilómetros)',
+          'Número de bastidor (VIN en luna/chasis)',
+          'Placa fabricante / Etiqueta pilar'
+        ],
+        autoNext: null
+      }
     ];
 
-    const RIGHT_PARTS = [
-      'Lateral derecho (general)',
-      'Aleta delantera derecha',
-      'Puerta delantera derecha',
-      'Puerta trasera derecha',
-      'Aleta trasera derecha',
-      'Estribo / Talonera derecha',
-      'Retrovisor derecho',
-      'Llanta / Neumático delantero der.',
-      'Llanta / Neumático trasero der.'
+    const DAMAGE_OPTIONS = [
+      'Estado correcto / Sin daños',
+      'Abolladura',
+      'Arañazo / Roce',
+      'Deformación',
+      'Rotura / Grieta',
+      'Descuadre / Patillas rotas (holgura)',
+      'Impacto / Chinazo en luna'
     ];
 
-    const LEFT_PARTS = [
-      'Lateral izquierdo (general)',
-      'Aleta delantera izquierda',
-      'Puerta delantera izquierda',
-      'Puerta trasera izquierda',
-      'Aleta trasera izquierda',
-      'Estribo / Talonera izquierda',
-      'Retrovisor izquierdo',
-      'Llanta / Neumático delantero izq.',
-      'Llanta / Neumático trasero izq.'
-    ];
-
-    const DAMAGE_OPTIONS = ['Sin daño (vista lateral)', 'Abolladura', 'Arañazo / Roce', 'Deformación', 'Rotura / Grieta', 'Descuadre'];
-    const DAMAGE_LABELS = ['Abolladura', 'Arañazo / Roce', 'Rotura / Grieta', 'Descuadre'];
+    const DAMAGE_LABELS = ['Abolladura', 'Arañazo / Roce', 'Rotura / Grieta', 'Descuadre / Patillas rotas (holgura)'];
     const MODEL_URL = './modelo-danos/model.json';
 
-    let vehicleMeta = { vin: '', km: '', plate: '' };
+    let intakeMode = 'carroceria';
+    let vehicleMeta = { plate: '', km: '', vin: '' };
     let damageModel = null;
     let modelLoaded = false;
     let lastModelPrediction = null;
@@ -297,22 +443,29 @@
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
 
+    function changeIntakeMode(val) {
+      intakeMode = val;
+      const labels = {
+        carroceria: 'Carrocería',
+        mecanica: 'Mecánica / Recepción',
+        lunas: 'Lunas'
+      };
+      document.getElementById('summaryModeTag').textContent = labels[val] || 'Carrocería';
+      if (val === 'lunas') {
+        selectStep(6);
+      } else {
+        selectStep(0);
+      }
+    }
+
     function updateVehicleMeta() {
-      vehicleMeta.vin = document.getElementById('vinInput').value.trim().toUpperCase();
-      vehicleMeta.km = document.getElementById('kmInput').value.trim();
       vehicleMeta.plate = document.getElementById('plateInput').value.trim().toUpperCase();
+      vehicleMeta.km = document.getElementById('kmInput').value.trim();
+      vehicleMeta.vin = document.getElementById('vinInput').value.trim().toUpperCase();
     }
 
     function clearCaptureNote() {
       document.getElementById('captureNoteInput').value = '';
-    }
-
-    function populateLateralParts(side) {
-      const partSelect = document.getElementById('partSelect');
-      const list = side === 'left' ? LEFT_PARTS : RIGHT_PARTS;
-      partSelect.innerHTML = list.map(p => `<option value="${escapeAttr(p)}">${escapeAttr(p)}</option>`).join('');
-      document.getElementById('lateralTitleLabel').textContent =
-        side === 'left' ? 'Pieza lateral izquierdo y daño:' : 'Pieza lateral derecho y daño:';
     }
 
     function selectStep(stepIndex) {
@@ -323,17 +476,17 @@
     async function loadLocalDamageModel() {
       const badge = document.getElementById('modelStatusBadge');
       if (typeof tf === 'undefined') {
-        badge.textContent = 'Óptico local';
+        badge.textContent = 'Óptico';
         return;
       }
       try {
         damageModel = await tf.loadLayersModel(MODEL_URL);
         modelLoaded = true;
-        badge.textContent = 'Modelo local activo';
-        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/50 text-blue-300 font-semibold';
+        badge.textContent = 'IA Local';
+        badge.className = 'glass-dark border border-blue-400/50 text-blue-300 text-[10px] font-semibold px-2 py-1 rounded-lg';
       } catch (err) {
         modelLoaded = false;
-        badge.textContent = 'Óptico local';
+        badge.textContent = 'Óptico';
       }
     }
 
@@ -401,29 +554,40 @@
       candidateStreak = 0;
       greenHoldFrames = 0;
 
-      for (let i = 0; i < STEPS.length; i++) {
-        const pill = document.getElementById('pill-' + i);
-        const done = captures.some(c => c.stepId === i);
-        if (i === currentStep) {
-          pill.className = 'shrink-0 py-1 px-2.5 rounded bg-blue-600 text-white ring-2 ring-white';
+      const rail = document.getElementById('stepRail');
+      rail.innerHTML = STEPS.map((s, idx) => {
+        const done = captures.some(c => c.stepId === idx);
+        let cls = 'shrink-0 py-1.5 px-2.5 rounded-lg border transition-colors ';
+        if (idx === currentStep) {
+          cls += 'bg-blue-600 border-blue-400 text-white shadow';
         } else if (done) {
-          pill.className = 'shrink-0 py-1 px-2.5 rounded bg-emerald-700 text-white';
+          cls += 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300';
         } else {
-          pill.className = 'shrink-0 py-1 px-2.5 rounded bg-slate-800/80 text-slate-400';
+          cls += 'glass-dark border-slate-700/80 text-slate-400';
         }
+        return `<button onclick="selectStep(${idx})" id="pill-${idx}" class="${cls}">${done ? '✓ ' : ''}${s.pill}</button>`;
+      }).join('');
+
+      const activePill = document.getElementById(`pill-${currentStep}`);
+      if (activePill) {
+        activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       }
 
-      const showLateralBar = step.needsPart;
-      document.getElementById('partSelectorBar').classList.toggle('hidden', !showLateralBar);
-      if (showLateralBar) {
-        populateLateralParts(step.group);
+      const selectorBar = document.getElementById('partSelectorBar');
+      if (step.mode === 'select') {
+        selectorBar.classList.remove('hidden');
+        document.getElementById('zoneTitleLabel').textContent = step.badge;
+        const partSelect = document.getElementById('partSelect');
+        partSelect.innerHTML = step.options.map(opt => `<option value="${escapeAttr(opt)}">${escapeAttr(opt)}</option>`).join('');
+      } else {
+        selectorBar.classList.add('hidden');
       }
     }
 
     function stableAnalysisLoop(now) {
       if (video.readyState >= 2 && !document.getElementById('cameraScreen').classList.contains('hidden')) {
         if (now < rotationPauseUntil) {
-          renderStableIndicator('amber', 'GIRANDO...', 'Mantén el encuadre tras girar');
+          renderStableIndicator('amber', 'Girando...', 'Mantén el encuadre tras girar');
         } else if (now - lastEvalTime >= 160) {
           lastEvalTime = now;
 
@@ -471,7 +635,7 @@
           prevFrameGray = gray;
 
           const step = STEPS[currentStep];
-          if (modelLoaded && step.needsPart && !modelBusy && now - lastModelEvalTime >= 450) {
+          if (modelLoaded && step.mode === 'select' && !modelBusy && now - lastModelEvalTime >= 450) {
             lastModelEvalTime = now;
             modelBusy = true;
             try {
@@ -487,48 +651,48 @@
             }
           }
 
-          const isLit = brightness > 28 && brightness < 248;
+          const isLit = brightness > 28 && brightness < 246;
           const isSharp = sharpness > 52;
           const isSteady = motion < 24;
-          const opticDetail = step.needsPart ? (edgeRatio > 0.03 && sharpness > 70) : edgeRatio > 0.015;
+          const opticDetail = step.mode === 'select' ? (edgeRatio > 0.025 && sharpness > 66) : edgeRatio > 0.015;
 
           const sharpnessPct = Math.min(100, Math.round(sharpness / 2.2));
-          document.getElementById('qualityScoreBadge').textContent = `Nitidez: ${sharpnessPct}%`;
+          document.getElementById('qualityScoreBadge').textContent = `Nitidez ${sharpnessPct}%`;
 
-          if (step.needsPart) {
+          if (step.mode === 'select') {
             if (modelLoaded && lastModelPrediction) {
               document.getElementById('surfaceSignalText').textContent =
                 `${lastModelPrediction.label} (${Math.round(lastModelPrediction.confidence * 100)}%)`;
             } else {
               document.getElementById('surfaceSignalText').textContent = opticDetail
-                ? `Detalle visible (${Math.round(edgeRatio * 100)}%)`
-                : 'Acércate un poco más';
+                ? `Enfoque óptimo (${Math.round(edgeRatio * 100)}%)`
+                : 'Ajustando distancia...';
             }
           }
 
           let rawTarget = 'amber';
-          let statusLabel = 'AJUSTANDO...';
+          let statusLabel = 'Ajustando';
           let hintText = step.hint;
-          let bannerText = 'Revisando encuadre y nitidez...';
+          let bannerText = 'Evaluando nitidez y reflejos...';
 
           if (!isLit) {
             rawTarget = 'red';
-            statusLabel = 'POCA LUZ / DESLUMBRAMIENTO';
-            hintText = 'Busca más luz o evita el sol directo/reflejo';
-            bannerText = 'Iluminación extrema en cámara';
+            statusLabel = 'Reflejo / Poca luz';
+            hintText = 'Cambia el ángulo para evitar reflejos o falta de luz';
+            bannerText = 'Exceso de reflejo o iluminación insuficiente';
           } else if (isSharp && isSteady && opticDetail) {
             rawTarget = 'green';
-            statusLabel = 'FOTO VÁLIDA - LUZ VERDE';
-            hintText = '¡Listo! Puedes disparar';
-            bannerText = `${step.name} lista para capturar`;
+            statusLabel = 'Luz Verde';
+            hintText = 'Toma nítida sin reflejos · Listo para capturar';
+            bannerText = `${step.pill} lista para registrar`;
           } else if (!isSteady) {
-            statusLabel = 'MOVIMIENTO';
-            hintText = 'Sujeta el dispositivo un instante';
-            bannerText = 'Cámara en movimiento';
+            statusLabel = 'Movimiento';
+            hintText = 'Mantén firme el teléfono un instante';
+            bannerText = 'Estabilizando imagen...';
           } else if (!isSharp) {
-            statusLabel = 'ENFOCANDO...';
-            hintText = 'Espera a que enfoque o ajusta distancia';
-            bannerText = 'Enfocando superficie...';
+            statusLabel = 'Enfocando';
+            hintText = 'Espera a que enfoque la superficie o matrícula';
+            bannerText = 'Buscando enfoque nítido...';
           }
 
           const requiredStreak = 3;
@@ -569,26 +733,26 @@
       guideHint.textContent = hint;
 
       if (state === 'green') {
-        led.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 led-green';
+        led.className = 'w-3 h-3 rounded-full bg-emerald-400 led-green';
         ledText.textContent = label;
-        ledText.className = 'text-xs font-bold uppercase tracking-wide text-emerald-400';
-        frame.className = 'w-full max-w-lg h-[40vh] sm:h-[50vh] border-4 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10';
-        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-400';
-        guideHint.className = 'self-center bg-emerald-900/95 text-emerald-200 text-xs font-bold px-3 py-1 rounded-full text-center';
+        ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-400';
+        frame.className = 'relative w-full max-w-lg h-[38vh] sm:h-[48vh] border-2 border-emerald-400 rounded-2xl flex flex-col justify-between p-3 bg-emerald-500/10 transition-colors duration-150';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-400 transition-colors';
+        guideHint.className = 'self-center bg-emerald-950/95 border border-emerald-400/50 text-emerald-200 text-[11px] font-semibold px-3 py-1 rounded-full text-center';
       } else if (state === 'red') {
-        led.className = 'w-3.5 h-3.5 rounded-full bg-red-500 led-red';
+        led.className = 'w-3 h-3 rounded-full bg-red-500 led-red';
         ledText.textContent = label;
-        ledText.className = 'text-xs font-bold uppercase tracking-wide text-red-400';
-        frame.className = 'w-full max-w-lg h-[40vh] sm:h-[50vh] border-4 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5';
-        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500';
-        guideHint.className = 'self-center bg-black/85 text-red-300 text-xs font-medium px-3 py-1 rounded-full text-center';
+        ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-red-400';
+        frame.className = 'relative w-full max-w-lg h-[38vh] sm:h-[48vh] border-2 border-red-500/80 rounded-2xl flex flex-col justify-between p-3 bg-red-500/5 transition-colors duration-150';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500 transition-colors';
+        guideHint.className = 'self-center bg-black/85 border border-red-500/40 text-red-300 text-[11px] font-medium px-3 py-1 rounded-full text-center';
       } else {
-        led.className = 'w-3.5 h-3.5 rounded-full bg-amber-400 led-amber';
+        led.className = 'w-3 h-3 rounded-full bg-amber-400 led-amber';
         ledText.textContent = label;
-        ledText.className = 'text-xs font-bold uppercase tracking-wide text-amber-300';
-        frame.className = 'w-full max-w-lg h-[40vh] sm:h-[50vh] border-4 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/15';
-        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400';
-        guideHint.className = 'self-center bg-black/85 text-amber-300 text-xs font-medium px-3 py-1 rounded-full text-center';
+        ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-amber-300';
+        frame.className = 'relative w-full max-w-lg h-[38vh] sm:h-[48vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-3 bg-black/10 transition-colors duration-150';
+        shutterInner.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-400 transition-colors';
+        guideHint.className = 'self-center bg-black/85 border border-amber-400/30 text-amber-300 text-[11px] font-medium px-3 py-1 rounded-full text-center';
       }
     }
 
@@ -599,11 +763,11 @@
       capCanvas.getContext('2d').drawImage(video, 0, 0, capCanvas.width, capCanvas.height);
       const dataUrl = capCanvas.toDataURL('image/jpeg', 0.88);
 
-      if (navigator.vibrate) navigator.vibrate(60);
+      if (navigator.vibrate) navigator.vibrate(50);
 
       const step = STEPS[currentStep];
-      const title = step.needsPart ? document.getElementById('partSelect').value : step.name;
-      const damage = step.needsPart ? document.getElementById('damageSelect').value : 'Control de expediente';
+      const title = step.mode === 'select' ? document.getElementById('partSelect').value : step.defaultTitle;
+      const damage = step.mode === 'select' ? document.getElementById('damageSelect').value : 'Control de expediente';
       const noteInput = document.getElementById('captureNoteInput');
       const noteText = noteInput.value.trim();
 
@@ -611,11 +775,12 @@
         id: Date.now(),
         stepId: currentStep,
         group: step.group,
-        isPart: step.needsPart,
+        hasDamageSelector: step.mode === 'select',
         title,
         damage,
         note: noteText,
         validated: currentStableState === 'green',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         img: dataUrl
       });
 
@@ -647,10 +812,10 @@
     function toggleAutoShoot() {
       autoShoot = !autoShoot;
       const btn = document.getElementById('autoShootBtn');
-      btn.textContent = autoShoot ? 'Auto: ON' : 'Auto: OFF';
+      btn.textContent = autoShoot ? 'Auto ON' : 'Auto OFF';
       btn.className = autoShoot
-        ? 'text-xs px-2.5 py-1.5 rounded-full bg-emerald-600 border border-emerald-400 text-white font-bold'
-        : 'text-xs px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300 font-medium';
+        ? 'text-[11px] px-2.5 py-1.5 rounded-full bg-emerald-600 border border-emerald-400 text-white font-bold'
+        : 'text-[11px] px-2.5 py-1.5 rounded-full glass-dark border border-slate-700 text-slate-300 font-semibold';
     }
 
     function openSummary() {
@@ -665,6 +830,20 @@
       document.getElementById('cameraScreen').classList.remove('hidden');
       updateStepUI();
       window.scrollTo(0, 0);
+    }
+
+    function openPhotoModal(id) {
+      const item = captures.find(c => c.id === id);
+      if (!item) return;
+      document.getElementById('modalTitle').textContent = item.title;
+      document.getElementById('modalSubtitle').textContent = `${item.damage}${item.note ? ' · ' + item.note : ''}`;
+      document.getElementById('modalImg').src = item.img;
+      document.getElementById('modalSaveBtn').onclick = () => saveSingleToGallery(id);
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    function closePhotoModal() {
+      document.getElementById('photoModal').classList.add('hidden');
     }
 
     function toggleSelectPhoto(id) {
@@ -689,14 +868,15 @@
 
     function updateSelectionCounters() {
       const selCount = selectedIds.size;
-      document.getElementById('summarySubtitle').textContent = `${captures.length} fotos registradas · ${selCount} seleccionadas`;
-      document.getElementById('saveSelectedBtn').textContent = `🖼 Guardar seleccionadas (${selCount})`;
+      document.getElementById('summarySubtitle').textContent = `${captures.length} fotos · ${selCount} seleccionadas`;
+      document.getElementById('saveSelectedBtn').textContent = `Guardar seleccionadas (${selCount})`;
       document.getElementById('selectAllBtn').textContent =
-        selCount === captures.length && captures.length > 0 ? '☐ Desmarcar todas' : '☑ Seleccionar todas';
+        selCount === captures.length && captures.length > 0 ? 'Desmarcar todas' : 'Seleccionar todas';
     }
 
     function fileNameForCapture(item, index) {
-      const base = `${String(index + 1).padStart(2, '0')}_${item.title}_${item.isPart ? item.damage : ''}`
+      const platePrefix = vehicleMeta.plate ? `${vehicleMeta.plate}_` : '';
+      const base = `${platePrefix}${String(index + 1).padStart(2, '0')}_${item.title}_${item.hasDamageSelector ? item.damage : ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '');
@@ -746,7 +926,7 @@
 
       try {
         if (navigator.canShare && navigator.canShare({ files })) {
-          await navigator.share({ files, title: 'Fotos seleccionadas de peritación' });
+          await navigator.share({ files, title: 'Expediente fotográfico taller' });
           return;
         }
       } catch (e) {
@@ -786,30 +966,32 @@
 
     function copyReportText() {
       updateVehicleMeta();
-      const lines = ['EXPEDIENTE DE PERITACIÓN', ''];
+      const modeName = document.getElementById('summaryModeTag').textContent;
+      const lines = [`ACTA FOTOGRÁFICA DE RECEPCIÓN (${modeName.toUpperCase()})`, ''];
       if (vehicleMeta.plate) lines.push(`Matrícula: ${vehicleMeta.plate}`);
       if (vehicleMeta.km) lines.push(`Kilómetros: ${vehicleMeta.km}`);
       if (vehicleMeta.vin) lines.push(`Bastidor (VIN): ${vehicleMeta.vin}`);
       if (vehicleMeta.plate || vehicleMeta.km || vehicleMeta.vin) lines.push('');
 
       const sections = [
-        { key: 'front', title: 'Frente, paragolpes y luna delantera' },
-        { key: 'right', title: 'Lateral derecho y piezas' },
-        { key: 'left', title: 'Lateral izquierdo y piezas' },
-        { key: 'rear', title: 'Trasera, paragolpes y luna trasera' },
-        { key: 'id', title: 'Kilómetros y bastidor' }
+        { key: 'front', title: '1. Frente, matrícula, paragolpes y faros' },
+        { key: 'right', title: '2. Lateral derecho y piezas' },
+        { key: 'rear', title: '3. Trasera, matrícula, paragolpes y pilotos' },
+        { key: 'left', title: '4. Lateral izquierdo y piezas' },
+        { key: 'glassRoof', title: '5. Lunas y techo' },
+        { key: 'id', title: '6. Kilómetros y bastidor (VIN)' }
       ];
 
       sections.forEach(sec => {
         const items = captures.filter(c => c.group === sec.key);
         lines.push(`${sec.title}:`);
         if (items.length === 0) {
-          lines.push('- Sin fotos');
+          lines.push('- Sin capturas');
         } else {
           items.forEach(it => {
-            const detail = it.isPart ? ` [${it.damage || 'Daño'}]` : '';
-            const note = it.note ? ` — Nota: ${it.note}` : '';
-            lines.push(`- ${it.title || 'Foto'}${detail} (${it.validated ? 'Luz verde' : 'Sin validar'})${note}`);
+            const detail = it.hasDamageSelector ? ` [${it.damage}]` : '';
+            const note = it.note ? ` — Nota asesor: ${it.note}` : '';
+            lines.push(`- ${it.title}${detail} (${it.validated ? 'Luz verde' : 'Sin validar'})${note}`);
           });
         }
         lines.push('');
@@ -818,59 +1000,64 @@
       const text = lines.join('\n').trim();
       navigator.clipboard?.writeText(text).then(() => {
         const btn = document.getElementById('copyReportBtn');
-        btn.textContent = '✓ Resumen copiado';
-        setTimeout(() => { btn.textContent = '📋 Copiar resumen del expediente'; }, 1600);
+        btn.textContent = '✓ Acta copiada al portapapeles';
+        setTimeout(() => { btn.textContent = 'Copiar acta completa para asesor / DMS'; }, 1800);
       });
     }
 
     function cardHtml(item) {
       const checked = selectedIds.has(item.id);
-      const partControls = item.isPart
+      const damageField = item.hasDamageSelector
         ? `
           <select
             onchange="updatePhotoDamage(${item.id}, this.value)"
-            class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-xs text-amber-300 font-semibold focus:outline-none"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold focus:border-blue-500 focus:outline-none"
           >
             ${renderDamageSelectOptions(item.damage)}
           </select>`
-        : `<div class="text-[11px] text-slate-400">${escapeAttr(item.damage)}</div>`;
+        : `<div class="text-[11px] text-slate-400 px-0.5">${escapeAttr(item.damage)} · ${item.timestamp}</div>`;
 
       return `
-        <div class="bg-slate-900 border ${checked ? 'border-emerald-400' : 'border-slate-800'} rounded-xl overflow-hidden flex flex-col">
-          <div class="relative">
-            <img src="${item.img}" class="w-full h-36 object-cover" />
-            <button onclick="toggleSelectPhoto(${item.id})" class="absolute top-2 left-2 px-2 py-1 rounded-lg text-[11px] font-bold ${checked ? 'bg-emerald-500 text-slate-950' : 'bg-black/75 text-white border border-white/25'}">
-              ${checked ? '✓ Seleccionada' : 'Seleccionar'}
+        <div class="bg-slate-900 border ${checked ? 'border-emerald-400' : 'border-slate-800'} rounded-2xl overflow-hidden flex flex-col shadow-sm">
+          <div class="relative group">
+            <img src="${item.img}" onclick="openPhotoModal(${item.id})" class="w-full h-40 object-cover cursor-pointer" />
+            <button onclick="toggleSelectPhoto(${item.id})" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg text-[11px] font-bold shadow ${checked ? 'bg-emerald-500 text-slate-950' : 'glass-dark text-white border border-white/20'}">
+              ${checked ? '✓ Elegida' : 'Elegir'}
             </button>
-            <button onclick="deleteCapture(${item.id})" class="absolute top-2 right-2 px-2 py-1 rounded-lg bg-black/75 text-red-300 text-[11px] font-semibold">
-              Eliminar
+            <button onclick="openPhotoModal(${item.id})" class="absolute bottom-2 right-2 px-2 py-1 rounded-lg glass-dark text-white text-[10px] font-semibold border border-white/15">
+              Ampliar
             </button>
           </div>
-          <div class="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
+          <div class="p-3 space-y-2 flex-1 flex flex-col justify-between">
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] px-1.5 py-0.5 rounded ${item.validated ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'}">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${item.validated ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
                   ${item.validated ? '✓ Luz Verde' : 'Sin validar'}
                 </span>
-                <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
-                  Al carrete
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="saveSingleToGallery(${item.id})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white">
+                    Carrete
+                  </button>
+                  <button onclick="deleteCapture(${item.id})" class="px-2 py-1 rounded-lg bg-slate-800/70 hover:bg-red-950 text-[11px] text-red-400 font-semibold">
+                    ✕
+                  </button>
+                </div>
               </div>
               <input
                 type="text"
                 value="${escapeAttr(item.title)}"
                 oninput="updatePhotoTitle(${item.id}, this.value)"
-                placeholder="Nombre de la foto o pieza..."
-                class="w-full bg-slate-950/90 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-blue-400 select-text"
+                placeholder="Nombre de pieza o toma..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none select-text"
               />
-              ${partControls}
+              ${damageField}
             </div>
             <input
               type="text"
               value="${escapeAttr(item.note)}"
               oninput="updatePhotoNote(${item.id}, this.value)"
-              placeholder="Defecto, matrícula, km o bastidor..."
-              class="w-full bg-slate-950/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 select-text"
+              placeholder="Nota para asesor (ej. patilla faro rota, sin daños)..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none select-text"
             />
           </div>
         </div>`;
@@ -879,7 +1066,7 @@
     function renderGroup(containerId, items, emptyText) {
       const el = document.getElementById(containerId);
       if (items.length === 0) {
-        el.innerHTML = `<p class="col-span-2 text-xs text-slate-500">${emptyText}</p>`;
+        el.innerHTML = `<p class="col-span-2 text-xs text-slate-500 bg-slate-900/40 border border-slate-800/60 rounded-xl px-3 py-2.5">${emptyText}</p>`;
         return;
       }
       el.innerHTML = items.map(cardHtml).join('');
@@ -887,14 +1074,15 @@
 
     function renderSummary() {
       updateSelectionCounters();
-      document.getElementById('vinInput').value = vehicleMeta.vin;
-      document.getElementById('kmInput').value = vehicleMeta.km;
       document.getElementById('plateInput').value = vehicleMeta.plate;
+      document.getElementById('kmInput').value = vehicleMeta.km;
+      document.getElementById('vinInput').value = vehicleMeta.vin;
 
-      renderGroup('frontGroup', captures.filter(c => c.group === 'front'), 'Sin fotos de frente, paragolpes delantero o luna delantera.');
+      renderGroup('frontGroup', captures.filter(c => c.group === 'front'), 'Sin fotos de frente, paragolpes delantero o faros.');
       renderGroup('rightGroup', captures.filter(c => c.group === 'right'), 'Sin fotos del lateral derecho ni piezas.');
+      renderGroup('rearGroup', captures.filter(c => c.group === 'rear'), 'Sin fotos de trasera, paragolpes trasero o pilotos.');
       renderGroup('leftGroup', captures.filter(c => c.group === 'left'), 'Sin fotos del lateral izquierdo ni piezas.');
-      renderGroup('rearGroup', captures.filter(c => c.group === 'rear'), 'Sin fotos de trasera, paragolpes trasero o luna trasera.');
+      renderGroup('glassRoofGroup', captures.filter(c => c.group === 'glassRoof'), 'Sin fotos de lunas o techo.');
       renderGroup('idGroup', captures.filter(c => c.group === 'id'), 'Sin fotos de kilómetros ni bastidor.');
     }
 
