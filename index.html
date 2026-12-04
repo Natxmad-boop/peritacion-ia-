@@ -140,9 +140,9 @@
       </div>
     </div>
 
-    <!-- ZONA CENTRAL DE ENCUADRE LIMPIA -->
+    <!-- ZONA CENTRAL DE ENCUADRE LIMPIA SIN MENSAJES EN MEDIO -->
     <div class="flex-1 flex flex-col items-center justify-center px-3.5 py-1 pointer-events-none">
-      <div id="guideFrame" class="relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-2.5 bg-black/10 transition-colors duration-150">
+      <div id="guideFrame" class="relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-2.5 bg-transparent transition-colors duration-150">
         <div class="flex justify-between items-center gap-2">
           <span id="stepBadge" class="glass-dark border border-white/10 text-white text-[10px] font-bold tracking-wide px-2 py-0.5 rounded-lg truncate">
             1. FRENTE + MATRÍCULA
@@ -157,11 +157,7 @@
           </div>
         </div>
 
-        <div id="localSignalBanner" class="self-center glass-dark border border-slate-700/80 text-white px-3 py-1 rounded-xl text-[11px] font-medium shadow-lg text-center max-w-xs">
-          Encuadra el vehículo sin reflejos...
-        </div>
-
-        <div id="guideHint" class="self-center bg-black/85 border border-amber-400/30 text-amber-300 text-[11px] font-medium px-3 py-0.5 rounded-full text-center">
+        <div id="guideHint" class="self-center bg-black/80 border border-amber-400/30 text-amber-300 text-[10px] font-medium px-2.5 py-0.5 rounded-full text-center">
           Asegura que la matrícula frontal se lea con claridad
         </div>
       </div>
@@ -766,26 +762,21 @@
           let rawTarget = 'amber';
           let statusLabel = 'Ajustando';
           let hintText = step.hint;
-          let bannerText = 'Evaluando nitidez y reflejos...';
 
           if (!isLit) {
             rawTarget = 'red';
             statusLabel = 'Reflejo / Luz';
             hintText = 'Cambia el ángulo para evitar reflejos o falta de luz';
-            bannerText = 'Exceso de reflejo o iluminación insuficiente';
           } else if (isSharp && isSteady && opticDetail) {
             rawTarget = 'green';
             statusLabel = 'Luz Verde';
             hintText = 'Toma nítida sin reflejos · Listo para capturar';
-            bannerText = `${step.pill} lista para registrar`;
           } else if (!isSteady) {
             statusLabel = 'Movimiento';
             hintText = 'Mantén firme el teléfono un instante';
-            bannerText = 'Estabilizando imagen...';
           } else if (!isSharp) {
             statusLabel = 'Enfocando';
             hintText = 'Espera a que enfoque la superficie o matrícula';
-            bannerText = 'Buscando enfoque nítido...';
           }
 
           const requiredStreak = 3;
@@ -800,7 +791,6 @@
             currentStableState = candidateState;
           }
 
-          document.getElementById('localSignalBanner').textContent = bannerText;
           renderStableIndicator(currentStableState, statusLabel, hintText);
 
           if (currentStableState === 'green') {
@@ -829,23 +819,23 @@
         led.className = 'w-3 h-3 rounded-full bg-emerald-400 led-green';
         ledText.textContent = label;
         ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-400';
-        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-emerald-400 rounded-2xl flex flex-col justify-between p-2.5 bg-emerald-500/10 transition-colors duration-150';
+        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-emerald-400 rounded-2xl flex flex-col justify-between p-2.5 bg-transparent transition-colors duration-150';
         shutterInner.className = 'w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-emerald-400 transition-colors';
-        guideHint.className = 'self-center bg-emerald-950/95 border border-emerald-400/50 text-emerald-200 text-[11px] font-semibold px-3 py-0.5 rounded-full text-center';
+        guideHint.className = 'self-center bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-[10px] font-semibold px-2.5 py-0.5 rounded-full text-center';
       } else if (state === 'red') {
         led.className = 'w-3 h-3 rounded-full bg-red-500 led-red';
         ledText.textContent = label;
         ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-red-400';
-        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-red-500/80 rounded-2xl flex flex-col justify-between p-2.5 bg-red-500/5 transition-colors duration-150';
+        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-red-500/80 rounded-2xl flex flex-col justify-between p-2.5 bg-transparent transition-colors duration-150';
         shutterInner.className = 'w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-red-500 transition-colors';
-        guideHint.className = 'self-center bg-black/85 border border-red-500/40 text-red-300 text-[11px] font-medium px-3 py-0.5 rounded-full text-center';
+        guideHint.className = 'self-center bg-black/80 border border-red-500/40 text-red-300 text-[10px] font-medium px-2.5 py-0.5 rounded-full text-center';
       } else {
         led.className = 'w-3 h-3 rounded-full bg-amber-400 led-amber';
         ledText.textContent = label;
         ledText.className = 'text-[11px] font-bold uppercase tracking-wider text-amber-300';
-        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-2.5 bg-black/10 transition-colors duration-150';
+        frame.className = 'relative w-full max-w-lg h-[44vh] sm:h-[52vh] border-2 border-amber-400/80 rounded-2xl flex flex-col justify-between p-2.5 bg-transparent transition-colors duration-150';
         shutterInner.className = 'w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 transition-colors';
-        guideHint.className = 'self-center bg-black/85 border border-amber-400/30 text-amber-300 text-[11px] font-medium px-3 py-0.5 rounded-full text-center';
+        guideHint.className = 'self-center bg-black/80 border border-amber-400/30 text-amber-300 text-[10px] font-medium px-2.5 py-0.5 rounded-full text-center';
       }
     }
 
