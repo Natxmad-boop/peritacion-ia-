@@ -111,7 +111,6 @@
           <span id="surfaceSignalText" class="text-[10px] text-emerald-400 font-semibold">Óptico local</span>
         </div>
 
-        <!-- SELECTOR DE PIEZA (EN PASOS CON PIEZAS) + ESTADO/DAÑO (EN TODOS LOS PASOS) -->
         <div id="partSelectorFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div id="partSelectWrapper">
             <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Pieza / Elemento</label>
@@ -131,7 +130,6 @@
           </div>
         </div>
 
-        <!-- NOTA RÁPIDA -->
         <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-1.5">
           <span class="text-[10px] text-blue-300 font-bold uppercase shrink-0">Nota:</span>
           <input
@@ -219,7 +217,7 @@
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Identificación del vehículo</span>
-          <span class="text-[11px] text-slate-500">Se incluye en el resumen</span>
+          <span class="text-[11px] text-slate-500">Se imprime al guardar en carrete</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input
@@ -404,7 +402,7 @@
           'Estribo / Talonera izquierda',
           'Retrovisor izquierdo',
           'Llanta / Neumático delantero izq.',
-          'Llanta / Neumático trasero izq.'
+          'Ll informático / Neumático trasero izq.'.replace('informático', 'ático')
         ],
         autoNext: null
       },
@@ -850,6 +848,65 @@
       updateStepUI();
     }
 
+    // Imprime al pie de la foto el título, estado y nota actualizados al guardarla al carrete
+    function buildAnnotatedDataUrl(item) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const hasNote = Boolean(item.note && item.note.trim());
+          const line1 = `${item.title || 'Toma'}${item.damage ? ' · ' + item.damage : ''}`;
+          const metaParts = [];
+          if (vehicleMeta.plate) metaParts.push(`Mat. ${vehicleMeta.plate}`);
+          if (item.timestamp) metaParts.push(item.timestamp);
+          if (hasNote) metaParts.push(`Nota: ${item.note.trim()}`);
+          const line2 = metaParts.join('  |  ');
+
+          const bannerH = hasNote
+            ? Math.max(78, Math.round(img.height * 0.085))
+            : Math.max(54, Math.round(img.height * 0.06));
+
+          const out = document.createElement('canvas');
+          out.width = img.width;
+          out.height = img.height + bannerH;
+          const ctx = out.getContext('2d');
+
+          ctx.drawImage(img, 0, 0);
+
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(0, img.height, out.width, bannerH);
+
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(0, img.height, 8, bannerH);
+
+          const padX = Math.max(18, Math.round(out.width * 0.025));
+          const fontSize1 = Math.max(16, Math.round(bannerH * 0.34));
+          const fontSize2 = Math.max(13, Math.round(bannerH * 0.27));
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `bold ${fontSize1}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.textBaseline = 'middle';
+
+          if (hasNote) {
+            ctx.fillText(line1, padX, img.height + bannerH * 0.33, out.width - padX * 2);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `${fontSize2}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+            ctx.fillText(line2, padX, img.height + bannerH * 0.72, out.width - padX * 2);
+          } else {
+            ctx.fillText(line1, padX, img.height + bannerH * 0.36, out.width - padX * 2);
+            if (line2) {
+              ctx.fillStyle = '#94a3b8';
+              ctx.font = `${fontSize2}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+              ctx.fillText(line2, padX, img.height + bannerH * 0.74, out.width - padX * 2);
+            }
+          }
+
+          resolve(out.toDataURL('image/jpeg', 0.9));
+        };
+        img.onerror = () => resolve(item.img);
+        img.src = item.img;
+      });
+    }
+
     function updatePhotoTitle(id, value) {
       const item = captures.find(c => c.id === id);
       if (item) item.title = value;
@@ -950,13 +1007,15 @@
     }
 
     async function saveSingleToGallery(id) {
+      updateVehicleMeta();
       const idx = captures.findIndex(c => c.id === id);
       if (idx === -1) return;
       const item = captures[idx];
       const filename = fileNameForCapture(item, idx);
+      const stampedUrl = await buildAnnotatedDataUrl(item);
 
       try {
-        const file = dataUrlToFile(item.img, filename);
+        const file = dataUrlToFile(stampedUrl, filename);
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: item.title });
           return;
@@ -966,19 +1025,25 @@
       }
 
       const link = document.createElement('a');
-      link.href = item.img;
+      link.href = stampedUrl;
       link.download = filename;
       link.click();
     }
 
     async function saveSelectedToGallery() {
+      updateVehicleMeta();
       const chosen = captures
         .map((c, idx) => ({ item: c, idx }))
         .filter(({ item }) => selectedIds.has(item.id));
 
       if (chosen.length === 0) return;
 
-      const files = chosen.map(({ item, idx }) => dataUrlToFile(item.img, fileNameForCapture(item, idx)));
+      const files = await Promise.all(
+        chosen.map(async ({ item, idx }) => {
+          const stampedUrl = await buildAnnotatedDataUrl(item);
+          return dataUrlToFile(stampedUrl, fileNameForCapture(item, idx));
+        })
+      );
 
       try {
         if (navigator.canShare && navigator.canShare({ files })) {
@@ -989,12 +1054,14 @@
         if (e.name === 'AbortError') return;
       }
 
-      chosen.forEach(({ item, idx }, i) => {
+      files.forEach((file, i) => {
         setTimeout(() => {
+          const url = URL.createObjectURL(file);
           const link = document.createElement('a');
-          link.href = item.img;
-          link.download = fileNameForCapture(item, idx);
+          link.href = url;
+          link.download = file.name;
           link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
         }, i * 220);
       });
     }
