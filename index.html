@@ -593,27 +593,56 @@
 
     async function startCamera() {
       document.getElementById('cameraErrorBox').classList.add('hidden');
-      try {
-        if (video.srcObject) {
-          video.srcObject.getTracks().forEach(t => t.stop());
-        }
-        const stream = await navigator.mediaDevices.getUserMedia({
+      const attempts = [
+        {
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 3840 },
+            height: { ideal: 2160 }
+          },
+          audio: false
+        },
+        {
           video: {
             facingMode: { ideal: 'environment' },
             width: { ideal: 1920 },
             height: { ideal: 1080 }
           },
           audio: false
-        });
-        video.srcObject = stream;
-        video.onloadedmetadata = () => {
-          video.play().catch(() => {});
+        },
+        {
+          video: {
+            facingMode: { ideal: 'environment' }
+          },
+          audio: false
+        }
+      ];
+
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try {
+          if (video.srcObject) {
+            video.srcObject.getTracks().forEach(t => t.stop());
+          }
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          video.srcObject = stream;
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('Tiempo de espera agotado al iniciar la cámara')), 5000);
+            video.onloadedmetadata = () => {
+              clearTimeout(timer);
+              video.play().then(resolve).catch(resolve);
+            };
+          });
           requestAnimationFrame(stableAnalysisLoop);
-        };
-      } catch (err) {
-        document.getElementById('cameraErrorBox').classList.remove('hidden');
-        document.getElementById('cameraErrorMsg').textContent = 'Error de cámara: ' + err.message + '. Ábrelo en Safari o Chrome.';
+          return;
+        } catch (err) {
+          lastErr = err;
+        }
       }
+
+      document.getElementById('cameraErrorBox').classList.remove('hidden');
+      document.getElementById('cameraErrorMsg').textContent =
+        'Error de cámara: ' + (lastErr ? lastErr.message : 'No disponible') + '. Ábrelo en Safari o Chrome.';
     }
 
     function updateStepUI() {
