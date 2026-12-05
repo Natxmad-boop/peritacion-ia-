@@ -39,51 +39,73 @@
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
     }
-    /* Diseño 2 columnas optimizado en horizontal */
-    @media (orientation: landscape) and (max-height: 560px) {
-      #cameraScreen {
-        flex-direction: row !important;
-        align-items: stretch !important;
-      }
-      #leftPane {
-        width: 54% !important;
-        height: 100vh !important;
-        padding: 0.45rem 0.6rem !important;
-        justify-content: space-between !important;
-      }
-      #rightPane {
-        width: 46% !important;
-        height: 100vh !important;
-        background: rgba(7, 11, 20, 0.95) !important;
-        border-left: 1px solid rgba(51, 65, 85, 0.7);
-        padding: 0.55rem 0.85rem !important;
-        justify-content: center !important;
-        gap: 0.5rem !important;
-      }
-      #topControls {
-        gap: 0.35rem !important;
-      }
-      #modeBar button {
-        padding-top: 0.28rem !important;
-        padding-bottom: 0.28rem !important;
-        font-size: 11px !important;
-      }
-      #stepCard {
-        padding: 0.32rem 0.5rem !important;
-      }
-      #guideBox {
-        flex: 1 !important;
-        min-height: 120px !important;
-        margin-top: 0.35rem !important;
-        margin-bottom: 0.3rem !important;
-      }
-      #dockRow {
-        padding-top: 0.2rem !important;
-      }
+
+    /* Perfil TABLET (por defecto en horizontal y en pantallas de tablet) */
+    body.device-tablet.is-landscape #cameraScreen,
+    body.device-tablet #cameraScreen.tablet-split {
+      flex-direction: row !important;
+      align-items: stretch !important;
+    }
+    body.device-tablet.is-landscape #leftPane {
+      width: 62% !important;
+      height: 100vh !important;
+      padding: 0.65rem 0.85rem !important;
+      justify-content: space-between !important;
+    }
+    body.device-tablet.is-landscape #rightPane {
+      width: 38% !important;
+      height: 100vh !important;
+      background: rgba(7, 11, 20, 0.96) !important;
+      border-left: 1px solid rgba(51, 65, 85, 0.75);
+      padding: 0.8rem 1rem !important;
+      justify-content: center !important;
+      gap: 0.65rem !important;
+    }
+
+    /* Perfil MÓVIL en horizontal compacto */
+    body.device-mobile.is-landscape #cameraScreen {
+      flex-direction: row !important;
+      align-items: stretch !important;
+    }
+    body.device-mobile.is-landscape #leftPane {
+      width: 54% !important;
+      height: 100vh !important;
+      padding: 0.45rem 0.6rem !important;
+      justify-content: space-between !important;
+    }
+    body.device-mobile.is-landscape #rightPane {
+      width: 46% !important;
+      height: 100vh !important;
+      background: rgba(7, 11, 20, 0.95) !important;
+      border-left: 1px solid rgba(51, 65, 85, 0.7);
+      padding: 0.55rem 0.85rem !important;
+      justify-content: center !important;
+      gap: 0.5rem !important;
+    }
+    .is-landscape #topControls {
+      gap: 0.35rem !important;
+    }
+    .is-landscape #modeBar button,
+    .is-landscape #deviceBar button {
+      padding-top: 0.25rem !important;
+      padding-bottom: 0.25rem !important;
+      font-size: 11px !important;
+    }
+    .is-landscape #stepCard {
+      padding: 0.32rem 0.5rem !important;
+    }
+    .is-landscape #guideBox {
+      flex: 1 !important;
+      min-height: 120px !important;
+      margin-top: 0.35rem !important;
+      margin-bottom: 0.3rem !important;
+    }
+    .is-landscape #dockRow {
+      padding-top: 0.2rem !important;
     }
   </style>
 </head>
-<body class="w-full h-full overflow-x-hidden select-none">
+<body class="device-tablet w-full h-full overflow-x-hidden select-none">
 
   <video id="video" autoplay playsinline muted></video>
   <canvas id="procCanvas" class="hidden"></canvas>
@@ -91,18 +113,28 @@
   <!-- PANTALLA 1: CÁMARA PROFESIONAL -->
   <div id="cameraScreen" class="relative z-10 min-h-screen w-full flex flex-col justify-between">
 
-    <!-- COLUMNA IZQUIERDA / SUPERIOR: ESTADO + PASOS + ENCUADRE DESPEJADO -->
+    <!-- COLUMNA IZQUIERDA / SUPERIOR: ESTADO + DISPOSITIVO/MODO + PASOS + ENCUADRE -->
     <div id="leftPane" class="flex-1 flex flex-col justify-between p-3 pb-1.5">
       <div id="topControls" class="flex flex-col gap-2">
-        <!-- FILA 1: SEMÁFORO Y EXPEDIENTE -->
+        <!-- FILA 1: SEMÁFORO, SELECTOR TABLET/MÓVIL Y EXPEDIENTE -->
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 panel-card border border-slate-700/80 px-3 py-1.5 rounded-full">
+          <div class="flex items-center gap-2 panel-card border border-slate-700/80 px-3 py-1.5 rounded-full shrink-0">
             <div id="ledLight" class="w-2.5 h-2.5 rounded-full bg-amber-400 led-amber"></div>
             <span id="ledStatusText" class="text-xs font-bold text-slate-100">Comprobando</span>
             <span id="qualityScoreBadge" class="text-[10px] font-mono text-slate-400 ml-0.5">--%</span>
           </div>
 
-          <button onclick="openSummary()" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg active:scale-95">
+          <!-- SELECTOR DISPOSITIVO: SIEMPRE EMPIEZA EN TABLET -->
+          <div id="deviceBar" class="flex items-center panel-card border border-slate-700/80 p-0.5 rounded-full shrink-0">
+            <button id="btnDeviceTablet" onclick="setDeviceProfile('tablet')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-600 text-white transition-colors">
+              Tablet
+            </button>
+            <button id="btnDeviceMobile" onclick="setDeviceProfile('mobile')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 transition-colors">
+              Móvil
+            </button>
+          </div>
+
+          <button onclick="openSummary()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg active:scale-95 shrink-0">
             <span>Expediente</span>
             <span id="photoCount" class="px-1.5 py-0.2 rounded-full bg-white text-blue-700 text-[11px] font-extrabold">0</span>
           </button>
@@ -141,13 +173,11 @@
 
       <!-- ZONA CENTRAL DE ENCUADRE CON ESQUINAS LIMPIAS (SIN CARTEL EN MEDIO) -->
       <div id="guideBox" class="relative flex-1 my-2 flex flex-col justify-between pointer-events-none">
-        <!-- ESQUINAS SUPERIORES -->
         <div class="flex justify-between items-start">
           <div id="cornerTL" class="w-8 h-8 border-t-4 border-l-4 border-amber-400 rounded-tl-xl transition-colors"></div>
           <div id="cornerTR" class="w-8 h-8 border-t-4 border-r-4 border-amber-400 rounded-tr-xl transition-colors"></div>
         </div>
 
-        <!-- ESQUINAS INFERIORES + PISTA COMPACTA -->
         <div class="space-y-1.5">
           <div class="flex justify-between items-end">
             <div id="cornerBL" class="w-8 h-8 border-b-4 border-l-4 border-amber-400 rounded-bl-xl transition-colors"></div>
@@ -165,7 +195,6 @@
     <!-- COLUMNA DERECHA / INFERIOR: PIEZA + ESTADO + NOTA + DOCK PULGAR -->
     <div id="rightPane" class="bg-gradient-to-t from-[#070b14] via-[#070b14]/95 to-[#070b14]/85 px-3.5 pt-2 pb-5 flex flex-col gap-2">
 
-      <!-- SELECTOR DE PIEZA (VISIBLE EN PASOS CON PIEZAS O AL PULSAR BOTÓN PIEZA) -->
       <div id="partFieldBox" class="hidden">
         <div class="flex items-center justify-between mb-0.5">
           <label class="text-[10px] font-bold uppercase tracking-wider text-blue-300">Pieza / Zona</label>
@@ -174,13 +203,11 @@
         <select id="partSelect" onchange="onPartChanged()" class="w-full bg-slate-900/95 border border-blue-500/50 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none"></select>
       </div>
 
-      <!-- SELECTOR DE ESTADO / DAÑO -->
       <div>
         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Estado</label>
         <select id="damageSelect" onchange="onDamageChanged(this.value)" class="w-full bg-slate-900/95 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:border-blue-500 focus:outline-none"></select>
       </div>
 
-      <!-- CAMPO DE NOTA RÁPIDA -->
       <div class="flex items-center gap-2 bg-slate-900/95 border border-slate-700 rounded-xl px-3 py-2">
         <input
           id="captureNoteInput"
@@ -191,9 +218,7 @@
         <button onclick="clearCaptureNote()" title="Limpiar" class="text-xs text-slate-400 hover:text-white px-1">✕</button>
       </div>
 
-      <!-- DOCK INFERIOR DE ACCIÓN CON UNA MANO -->
       <div id="dockRow" class="flex items-center justify-around pt-1">
-        <!-- IZQUIERDA: AUTO DISPARO -->
         <button onclick="toggleAutoShoot()" class="flex flex-col items-center gap-1 active:scale-95">
           <div id="autoCircle" class="w-11 h-11 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-amber-400 text-sm">
             ⚡
@@ -201,12 +226,10 @@
           <span id="autoLabel" class="text-[11px] font-semibold text-slate-300">Auto: no</span>
         </button>
 
-        <!-- CENTRO: DISPARADOR PRINCIPAL -->
         <button id="shutterBtn" onclick="capturePhoto()" class="w-16 h-16 rounded-full border-4 border-white bg-slate-900 p-1 flex items-center justify-center shadow-2xl active:scale-95 transition-transform">
           <div id="shutterInner" class="w-12 h-12 rounded-full bg-amber-400 transition-colors"></div>
         </button>
 
-        <!-- DERECHA: BOTÓN RÁPIDO PIEZA (CAMBIA ENTRE RETROVISOR, LLANTAS, FAROS, ETC.) -->
         <button id="quickPartBtn" onclick="cycleQuickPart()" class="flex flex-col items-center gap-1 active:scale-95">
           <div id="quickPartCircle" class="w-11 h-11 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-blue-300 text-xs font-extrabold">
             ↻
@@ -241,7 +264,6 @@
     </div>
 
     <div class="p-4 space-y-5 flex-1 max-w-4xl w-full mx-auto">
-      <!-- FICHA DE IDENTIFICACIÓN DEL VEHÍCULO -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Identificación del vehículo</span>
@@ -272,7 +294,6 @@
         </div>
       </div>
 
-      <!-- BARRA DE ACCIONES DE EXPORTACIÓN -->
       <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3 space-y-2">
         <div class="grid grid-cols-2 gap-2">
           <button onclick="saveSelectedToGallery()" id="saveSelectedBtn" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold text-center">
@@ -287,7 +308,6 @@
         </button>
       </div>
 
-      <!-- SECCIONES DEL EXPEDIENTE -->
       <div class="space-y-2">
         <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Frente, Matrícula, Paragolpes y Faros</h2>
         <div id="frontGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
@@ -477,6 +497,8 @@
     const DAMAGE_LABELS = ['Abolladura', 'Arañazo / Roce', 'Rotura / Grieta', 'Descuadre / Patillas rotas (holgura)'];
     const MODEL_URL = './modelo-danos/model.json';
 
+    // Siempre arranca en 'tablet' como primera opción por defecto
+    let deviceProfile = 'tablet';
     let intakeMode = 'carroceria';
     let vehicleMeta = { plate: '', km: '', vin: '' };
     let damageModel = null;
@@ -501,6 +523,29 @@
     const video = document.getElementById('video');
     const procCanvas = document.getElementById('procCanvas');
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+
+    function setDeviceProfile(profile) {
+      deviceProfile = profile === 'mobile' ? 'mobile' : 'tablet';
+      document.body.classList.toggle('device-tablet', deviceProfile === 'tablet');
+      document.body.classList.toggle('device-mobile', deviceProfile === 'mobile');
+
+      const btnTablet = document.getElementById('btnDeviceTablet');
+      const btnMobile = document.getElementById('btnDeviceMobile');
+
+      if (deviceProfile === 'tablet') {
+        btnTablet.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-600 text-white transition-colors';
+        btnMobile.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 transition-colors';
+      } else {
+        btnMobile.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-600 text-white transition-colors';
+        btnTablet.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 transition-colors';
+      }
+      syncOrientationClass();
+    }
+
+    function syncOrientationClass() {
+      const landscape = window.innerWidth > window.innerHeight;
+      document.body.classList.toggle('is-landscape', landscape);
+    }
 
     function populateDamageSelect() {
       const selectEl = document.getElementById('damageSelect');
@@ -562,7 +607,6 @@
       updateQuickPartButton();
     }
 
-    // Punto 2: Asistente inteligente al elegir daño de retrovisor o patillas
     function onDamageChanged(damageVal) {
       const step = STEPS[currentStep];
       const partSelect = document.getElementById('partSelect');
@@ -583,7 +627,6 @@
       updateQuickPartButton();
     }
 
-    // Punto 1: Botón rápido con el pulgar derecho para ciclar piezas del paso actual
     function cycleQuickPart() {
       const step = STEPS[currentStep];
       const partBox = document.getElementById('partFieldBox');
@@ -658,6 +701,7 @@
     }
 
     function handleViewportChange() {
+      syncOrientationClass();
       rotationPauseUntil = performance.now() + 450;
       prevFrameGray = null;
       candidateStreak = 0;
@@ -1318,6 +1362,8 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    setDeviceProfile('tablet');
+    syncOrientationClass();
     populateDamageSelect();
     updateStepUI();
     loadLocalDamageModel();
